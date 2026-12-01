@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { GameItem, GameDownloadOption } from '../types';
 import { GAME_SOURCES, SOURCE_PAGE_SIZE, type SourceId, getSource } from '../sources/registry';
-import { GAME_FILTERS, matchesGameFilter, type GameFilterId } from '../services/gameFilters';
+import { GAME_FILTERS, matchesGameFilter, matchesGameFilters, type GameFilterId } from '../services/gameFilters';
 import type { PerformanceMode } from './PerformanceBoostView';
 
 function captureProductEvent(eventName: string, properties: Record<string, unknown> = {}) {
@@ -83,10 +83,7 @@ export const SearchScraperView: React.FC<{
   const [repairing, setRepairing] = useState(false);
   const [repairSelection, setRepairSelection] = useState<{ magnet: string; folder: string; title: string; cover?: string } | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
-  const [activeGameFilter, setActiveGameFilter] = useState<GameFilterId>('all');
-  const [filterMetadataLoading, setFilterMetadataLoading] = useState(false);
-  const filterMetadataPendingRef = useRef(0);
-  const filterMetadataRequestedRef = useRef<Set<string>>(new Set());
+  const [selectedGameFilters, setSelectedGameFilters] = useState<GameFilterId[]>([]);
   const [selectedGame, setSelectedGame] = useState<GameItem | null>(null);
   const [fetchingDetails, setFetchingDetails] = useState(false);
   const [detailsLoaded, setDetailsLoaded] = useState<Record<string, LoadedDetails>>({});
@@ -104,6 +101,7 @@ export const SearchScraperView: React.FC<{
   const [source, setSource] = useState<SourceId>("fitgirl");
   const sourceRef = useRef<SourceId>("fitgirl");
   const autoLoadSentinelRef = useRef<HTMLDivElement>(null);
+  const loadMoreInFlightRef = useRef(false);
   sourceRef.current = source;
   const requestIdRef = React.useRef<Record<SourceId, number>>({
     fitgirl: 0, erolabs: 0, gog: 0, steam: 0, epic: 0,
@@ -122,14 +120,14 @@ export const SearchScraperView: React.FC<{
   const sourceLabel = isUniversalSearch ? "all sources" : currentSource.label;
   const activeFeed = isUniversalSearch ? universalFeed : feeds[source];
   const { games, bufferedGames, loading, loadingMore, page, hasMore, error } = activeFeed;
-  const filteredGames = games.filter((game) => matchesGameFilter(game, activeGameFilter, detailsLoaded[game.id]));
+  const filteredGames = games.filter((game) => matchesGameFilters(game, selectedGameFilters, detailsLoaded[game.id]));
 
   useEffect(() => {
     if (!active || isUniversalSearch) return;
     const activeSource = sourceRef.current;
     captureProductEvent('game_source_viewed', { source_id: activeSource });
     const currentFeed = feeds[activeSource];
-    if (!currentFeed.loaded && !currentFeed.loading) void fetchFeed('', 1, false, activeSource);
+    if (!currentFeed.loaded && !currentFeed.loading) void fetchFeed('', 1, false, activeSource, selectedGameFilters);
   }, [active, isUniversalSearch]);
 
   const handleSwitchSource = (newSource: SourceId) => {
@@ -139,7 +137,11 @@ export const SearchScraperView: React.FC<{
     setSearchQuery('');
     setSelectedGame(null);
     const feed = feeds[newSource];
-    if (!feed.loaded && !feed.loading) void fetchFeed('', 1, false, newSource);
+    if (newSource === 'fitgirl') {
+      void fetchFeed('', 1, false, newSource, selectedGameFilters);
+    } else if (!feed.loaded && !feed.loading) {
+      void fetchFeed('', 1, false, newSource, selectedGameFilters);
+    }
   };
 
   // Auto-fetch cover images for visible FitGirl cards
@@ -186,7 +188,7 @@ export const SearchScraperView: React.FC<{
     });
   }, [games, active, performanceMode, isUniversalSearch]);
 
-  const fetchFeed = async (query: string, pageNum: number = 1, append: boolean = false, src?: SourceId) => {
+  const fetchFeed = async (query: string, pageNum: number = 1, append: boolean = false, src?: SourceId, filters: GameFilterId[] = selectedGameFilters) => {
     const activeSource = src ?? source;
     if (pageNum === 1) controllersRef.current[activeSource]?.abort();
     const controller = new AbortController();
@@ -197,6 +199,7 @@ export const SearchScraperView: React.FC<{
       ...prev,
       [activeSource]: {
         ...prev[activeSource],
+        games: pageNum === 1 && !append ? [] : prev[activeSource].games,
         page: pageNum === 1 ? 1 : prev[activeSource].page,
         bufferedGames: pageNum === 1 ? [] : prev[activeSource].bufferedGames,
         hasMore: pageNum === 1 ? true : prev[activeSource].hasMore,
@@ -219,10 +222,13 @@ export const SearchScraperView: React.FC<{
         endpoint = query.trim() ? `/api/steam/search?q=${encodedQuery}&page=${pageNum}` : `/api/steam/free?page=${pageNum}`;
       } else if (activeSource === "epic") {
         endpoint = query.trim() ? `/api/epic/search?q=${encodedQuery}&page=${pageNum}` : `/api/epic/free?page=${pageNum}`;
+      } else if (filters.length > 0) {
+        const encodedFilters = encodeURIComponent(filters.filter((filter) => filter !== 'all').join(','));
+        endpoint = "/api/fitgirl/categories?filters=" + encodedFilters + "&page=" + pageNum + (query.trim() ? "&q=" + encodedQuery : "");
       } else {
         endpoint = query.trim()
-          ? `/api/fitgirl/search?q=${encodedQuery}&page=${pageNum}`
-          : `/api/fitgirl/popular?page=${pageNum}`;
+          ? "/api/fitgirl/search?q=" + encodedQuery + "&page=" + pageNum
+          : "/api/fitgirl/popular?page=" + pageNum;
       }
 
       const timeout = AbortSignal.timeout(30000);
@@ -375,7 +381,11 @@ export const SearchScraperView: React.FC<{
   const handleLoadMore = () => {
     if (!active || loading || loadingMore || !hasMore) return;
     if (isUniversalSearch) {
-      void fetchUniversalFeed(searchQuery, page + 1, true);
+      if (loadMoreInFlightRef.current) return;
+      loadMoreInFlightRef.current = true;
+      void fetchUniversalFeed(searchQuery, page + 1, true).finally(() => {
+        loadMoreInFlightRef.current = false;
+      });
       return;
     }
     if (bufferedGames.length > 0) {
@@ -396,70 +406,24 @@ export const SearchScraperView: React.FC<{
       });
       return;
     }
-    void fetchFeed(searchQuery, page + 1, true, source);
+    if (loadMoreInFlightRef.current) return;
+    loadMoreInFlightRef.current = true;
+    void fetchFeed(searchQuery, page + 1, true, source, selectedGameFilters).finally(() => {
+      loadMoreInFlightRef.current = false;
+    });
   };
 
   // Load the next batch as the user approaches the end of the current feed.
   useEffect(() => {
     if (!active || !hasMore || loading || loadingMore || !autoLoadSentinelRef.current) return;
-    if (activeGameFilter !== 'all' && filteredGames.length === 0) return;
     const target = autoLoadSentinelRef.current;
     const root = target.closest('.mn-browser-feed');
     const observer = new IntersectionObserver((entries) => {
       if (entries.some(entry => entry.isIntersecting)) handleLoadMore();
-    }, { root, rootMargin: '0px 0px 180px 0px', threshold: 0 });
+    }, { root, rootMargin: '0px 0px 600px 0px', threshold: 0 });
     observer.observe(target);
     return () => observer.disconnect();
-  }, [active, source, searchQuery, page, games.length, hasMore, loading, loadingMore, bufferedGames.length, activeGameFilter, filteredGames.length]);
-
-  useEffect(() => {
-    if (!active || activeGameFilter === "all" || games.length === 0) return;
-    const candidates = games.filter((game) => {
-      const fitgirl = game.sourceId === "fitgirl" || game.siteBadge === "FITGIRL" || game.id.startsWith("fg-");
-      return fitgirl && !detailsLoaded[game.id] && !filterMetadataRequestedRef.current.has(game.id);
-    }).slice(0, 12);
-    if (candidates.length === 0) return;
-
-    candidates.forEach((game) => filterMetadataRequestedRef.current.add(game.id));
-    filterMetadataPendingRef.current += candidates.length;
-    setFilterMetadataLoading(true);
-    void Promise.all(candidates.map(async (game) => {
-      try {
-        const response = await apiFetch("/api/fitgirl/details?siteUrl=" + encodeURIComponent(game.siteUrl), {
-          signal: AbortSignal.timeout(15000),
-        });
-        if (!response.ok) return null;
-        const data = await response.json();
-        return {
-          id: game.id,
-          details: {
-            downloads: data.downloads || [],
-            partsCount: data.partsCount || 0,
-            description: data.description || game.description,
-            repackSizeStr: data.repackSizeStr || game.repackSizeStr,
-            originalSizeStr: data.originalSizeStr || game.originalSizeStr,
-            cover: game.cover || data.cover || "",
-            screenshots: Array.isArray(data.screenshots) ? data.screenshots : game.screenshots || [],
-            features: Array.isArray(data.features) ? data.features : game.features || [],
-            genres: Array.isArray(data.genres) ? data.genres : game.genres || [],
-          } satisfies LoadedDetails,
-        };
-      } catch {
-        return null;
-      }
-    })).then((results) => {
-      const loaded = results.filter((item): item is NonNullable<typeof item> => item !== null);
-      if (loaded.length > 0) {
-        setDetailsLoaded((previous) => ({
-          ...previous,
-          ...Object.fromEntries(loaded.map((item) => [item.id, item.details])),
-        }));
-      }
-    }).finally(() => {
-      filterMetadataPendingRef.current = Math.max(0, filterMetadataPendingRef.current - candidates.length);
-      setFilterMetadataLoading(filterMetadataPendingRef.current > 0);
-    });
-  }, [active, activeGameFilter, games, detailsLoaded, isUniversalSearch]);
+  }, [active, source, searchQuery, page, games.length, hasMore, loading, loadingMore, bufferedGames.length, selectedGameFilters, filteredGames.length]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -473,7 +437,7 @@ export const SearchScraperView: React.FC<{
     if (isUniversalSearch) {
       void fetchUniversalFeed(searchQuery, 1, false);
     } else {
-      void fetchFeed(searchQuery, 1, false, source);
+      void fetchFeed(searchQuery, 1, false, source, selectedGameFilters);
     }
   };
 
@@ -1035,30 +999,41 @@ export const SearchScraperView: React.FC<{
               <span>{loading ? "Searching" : "Search"}</span>
             </button>
           </form>
-          <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label="Filter game results by category">
-            <span className="mr-1 text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-500">Filter</span>
-            {GAME_FILTERS.map((filter) => (
-              <button
-                key={filter.id}
-                type="button"
-                onClick={() => {
-                  setActiveGameFilter(filter.id);
-                  captureProductEvent('game_filter_selected', { filter_id: filter.id });
-                }}
-                aria-pressed={activeGameFilter === filter.id}
-                className={"rounded-full border px-3 py-1.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 " + (
-                  activeGameFilter === filter.id
-                    ? 'border-emerald-600 bg-emerald-600 text-white shadow-sm'
-                    : 'border-slate-200 bg-white text-slate-600 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800'
-                )}
-              >
-                {filter.label}
-              </button>
-            ))}
+          <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label="Select one or more game categories">
+            <span className="mr-1 text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-500">Categories</span>
+            {GAME_FILTERS.map((filter) => {
+              const selected = filter.id === 'all' ? selectedGameFilters.length === 0 : selectedGameFilters.includes(filter.id);
+              return (
+                <button
+                  key={filter.id}
+                  type="button"
+                  onClick={() => {
+                    const nextFilters = filter.id === 'all'
+                      ? []
+                      : selected
+                        ? selectedGameFilters.filter((id) => id !== filter.id)
+                        : [...selectedGameFilters, filter.id];
+                    setSelectedGameFilters(nextFilters);
+                    captureProductEvent('game_filter_selected', { selected_filters: nextFilters, filter_id: filter.id });
+                    if (!isUniversalSearch && source === 'fitgirl') {
+                      void fetchFeed(searchQuery, 1, false, source, nextFilters);
+                    }
+                  }}
+                  aria-pressed={selected}
+                  className={"rounded-full border px-3 py-1.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 " + (
+                    selected
+                      ? 'border-emerald-600 bg-emerald-600 text-white shadow-sm'
+                      : 'border-slate-200 bg-white text-slate-600 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800'
+                  )}
+                >
+                  {selected && filter.id !== 'all' ? '✓ ' : ''}{filter.label}
+                </button>
+              );
+            })}
           </div>
-          {activeGameFilter !== 'all' && (
+          {selectedGameFilters.length > 0 && (
             <p className="mt-2 text-[11px] text-slate-500">
-              Matches use catalog genres, feature tags and game descriptions. FitGirl details are checked when needed.
+              {selectedGameFilters.length} categories selected · games matching any selected category are shown. FitGirl uses its matching category archives.
             </p>
           )}
         </div>
@@ -1136,19 +1111,17 @@ export const SearchScraperView: React.FC<{
 
               <div className="mb-4 flex items-center justify-between gap-3">
                 <span className="text-xs font-semibold text-slate-500">
-                  {activeGameFilter === 'all'
-                    ? (games.length + " games loaded")
-                    : (filteredGames.length + " matching " + (GAME_FILTERS.find((item) => item.id === activeGameFilter)?.label || 'games') + " Â· " + games.length + " checked")}
+                  {selectedGameFilters.length === 0
+                    ? (games.length + (hasMore ? " games loaded · keep scrolling for more" : " games · all available results loaded"))
+                    : (filteredGames.length + " matches · " + selectedGameFilters.map((id) => GAME_FILTERS.find((item) => item.id === id)?.label || id).join(" + "))}
                 </span>
               </div>
               {filteredGames.length === 0 && (
                 <div className="my-6 rounded-2xl border border-dashed border-slate-300 bg-white/80 px-5 py-8 text-center">
                   <Gamepad2 className="mx-auto mb-3 h-9 w-9 text-slate-300" />
-                  <p className="text-sm font-bold text-slate-800">
-                    {filterMetadataLoading ? 'Checking game detailsâ€¦' : ("No " + (GAME_FILTERS.find((item) => item.id === activeGameFilter)?.label || 'matching') + " games in the loaded results")}
-                  </p>
+                  <p className="text-sm font-bold text-slate-800">No matching games in the loaded batch</p>
                   <p className="mt-1 text-xs text-slate-500">
-                    {hasMore ? 'Load the next batch to check more games from this source.' : 'Try another category or clear the filter.'}
+                    {hasMore ? 'More category results are available. Keep scrolling or load the next batch.' : 'No more results in these categories. Try another category or clear the filters.'}
                   </p>
                   <div className="mt-4 flex justify-center gap-2">
                     {hasMore ? (
@@ -1156,8 +1129,11 @@ export const SearchScraperView: React.FC<{
                         {loadingMore ? 'Loadingâ€¦' : 'Load more games'}
                       </button>
                     ) : (
-                      <button type="button" onClick={() => setActiveGameFilter('all')} className="mn-button-primary">
-                        Clear filter
+                      <button type="button" onClick={() => {
+                        setSelectedGameFilters([]);
+                        if (!isUniversalSearch && source === 'fitgirl') void fetchFeed(searchQuery, 1, false, source, []);
+                      }} className="mn-button-primary">
+                        Clear filters
                       </button>
                     )}
                   </div>

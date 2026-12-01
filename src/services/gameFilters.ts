@@ -52,7 +52,7 @@ const FILTER_PATTERNS: Record<Exclude<GameFilterId, "all">, RegExp> = {
   racing: /\b(?:racing|racer|motorsport)\b|kart[-\s]?racing|car[-\s]?racing/i,
   horror: /\bhorror\b|psychological\s+horror/i,
   strategy: /\b(?:strategy|strategic|rts|4x)\b|turn[-\s]?based|tower\s+defen[cs]e/i,
-  simulation: /\b(?:simulation|simulator)\b|\blife[-\s]?sim\b|\bfarming[-\s]?sim\b/i,
+  simulation: /\b(?:simulation|simulator|sim)\b|vehicle[-\s]?simulation|driving[-\s]?simulation|flight[-\s]?sim/i,
   sports: /\b(?:sports?|football|soccer|basketball|cricket|tennis|baseball|golf|rugby)\b/i,
   adventure: /\badventure\b|point[-\s]?and[-\s]?click|story[-\s]?rich/i,
   action: /\baction\b/i,
@@ -68,10 +68,8 @@ export function matchesGameFilter(
   const searchableText = [
     game.title,
     game.category,
-    game.description,
     ...(game.genres || []),
     ...(game.features || []),
-    details?.description,
     details?.category,
     ...(details?.genres || []),
     ...(details?.features || []),
@@ -81,4 +79,15 @@ export function matchesGameFilter(
     .normalize("NFKC");
 
   return FILTER_PATTERNS[filter].test(searchableText);
+}
+
+export function matchesGameFilters(
+  game: FilterableGame,
+  selectedFilters: readonly GameFilterId[],
+  details?: GameFilterMetadata | null,
+): boolean {
+  if (selectedFilters.length === 0 || selectedFilters.includes("all")) return true;
+  // Multi-select uses union semantics: match any selected category, without
+  // duplicating games that belong to more than one selected tag archive.
+  return selectedFilters.some((filter) => matchesGameFilter(game, filter, details));
 }

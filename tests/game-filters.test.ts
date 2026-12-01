@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { matchesGameFilter, GAME_FILTERS } from "../src/services/gameFilters";
+import { matchesGameFilter, matchesGameFilters, GAME_FILTERS } from "../src/services/gameFilters";
 import type { GameItem } from "../src/types";
 
 function game(overrides: Partial<GameItem> = {}): GameItem {
@@ -40,9 +40,9 @@ const shooter = game({
   title: "Counter-Strike 2",
   category: "Action",
   description: "A competitive first-person tactical shooter.",
-  features: ["Online PvP", "Multi-player"],
+  features: ["Shooter", "Online PvP", "Multi-player"],
 });
-assert.equal(matchesGameFilter(shooter, "shooter"), true, "shooter descriptions are recognized");
+assert.equal(matchesGameFilter(shooter, "shooter"), true, "explicit shooter category tags are recognized");
 assert.equal(matchesGameFilter(shooter, "multiplayer"), true);
 
 const survival = game({
@@ -64,8 +64,10 @@ const fitgirl = game({
 assert.equal(matchesGameFilter(fitgirl, "multiplayer"), false);
 assert.equal(matchesGameFilter(fitgirl, "multiplayer", {
   description: "Play online with friends using cooperative multiplayer.",
+}), false, "description text alone must not create a category false-positive");
+assert.equal(matchesGameFilter(fitgirl, "multiplayer", {
   features: ["Online co-op"],
-}), true, "loaded FitGirl details should classify multiplayer");
+}), true, "explicit FitGirl feature tags should classify multiplayer");
 
 const genresOnly = game({
   title: "Wilderness",
@@ -74,6 +76,26 @@ const genresOnly = game({
 });
 assert.equal(matchesGameFilter(genresOnly, "open-world"), true);
 assert.equal(matchesGameFilter(genresOnly, "survival"), true);
+
+const euroTruck = game({
+  title: "Euro Truck Simulator 2",
+  category: "Lossless Repack",
+  description: "A long-haul driving game.",
+  features: ["Driving", "Open world", "Simulation"],
+});
+assert.equal(matchesGameFilter(euroTruck, "simulation"), true, "explicit simulation tag must match");
+assert.equal(matchesGameFilter(euroTruck, "racing"), false, "driving simulation is not automatically a racing game");
+
+const motorRacing = game({
+  title: "Project Motor Racing",
+  features: ["Racing", "Simulation", "Physics-based"],
+});
+assert.equal(matchesGameFilter(motorRacing, "simulation"), true);
+assert.equal(matchesGameFilter(motorRacing, "racing"), true);
+assert.equal(matchesGameFilters(motorRacing, ["simulation", "racing"]), true);
+assert.equal(matchesGameFilters(euroTruck, ["simulation", "racing"]), true, "multi-select includes any selected category");
+assert.equal(matchesGameFilters(game({ title: "Unrelated Game", description: "A racing simulation experience." }), ["simulation", "racing"]), false,
+  "description-only mentions must not produce false category matches");
 
 const negative = game({
   title: "Single Player Puzzle",
@@ -84,4 +106,4 @@ assert.equal(matchesGameFilter(negative, "multiplayer"), false);
 assert.equal(matchesGameFilter(negative, "shooter"), false);
 assert.equal(matchesGameFilter(negative, "all"), true);
 
-console.log("Game filter tests passed: metadata tags, multiplayer, shooter, survival, FitGirl details, and negative cases.");
+console.log("Game filter tests passed: explicit tags, simulation/racing, multi-select union, and description false-positive rejection.");

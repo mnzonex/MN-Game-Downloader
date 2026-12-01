@@ -6,7 +6,7 @@ import os from 'os';
 import crypto from 'crypto';
 import cors from 'cors';
 import axios from 'axios';
-import { fetchFitGirlPopular, searchFitGirl, fetchFitGirlGameDetails } from './src/scrapers/fitgirl';
+import { fetchFitGirlPopularPage, searchFitGirlPage, fetchFitGirlCategoryGames, fetchFitGirlGameDetails } from './src/scrapers/fitgirl';
 import { fetchErolabsPopular, searchErolabs, fetchErolabsGameDetails } from './src/scrapers/erolabs';
 import { fetchGogFreeGames, searchGogFreeGames, fetchGogGameDetails } from './src/scrapers/gog';
 import { fetchSteamFreeGames, searchSteamFreeGames, fetchSteamGameDetails } from './src/scrapers/steam';
@@ -256,10 +256,10 @@ async function startServer() {
   // Scraper routes
   app.get('/api/fitgirl/popular', async (req, res) => {
     try {
-      const page = Math.max(1, Math.min(100, parseInt((req.query.page as string) || '1', 10) || 1));
-      const games = await fetchFitGirlPopular(page);
-      if (!games.length) return res.status(502).json({ error: 'FitGirl returned no game listings. Check access to the official site and retry.' });
-      res.json({ games });
+      const page = Math.max(1, Math.min(1000, parseInt((req.query.page as string) || '1', 10) || 1));
+      const result = await fetchFitGirlPopularPage(page);
+      if (!result.games.length) return res.status(502).json({ error: 'FitGirl returned no game listings. Check access to the official site and retry.' });
+      res.json(result);
     } catch (e: any) {
       res.status(500).json({ error: e.message || 'Failed to fetch popular feed' });
     }
@@ -268,11 +268,31 @@ async function startServer() {
   app.get('/api/fitgirl/search', async (req, res) => {
     try {
       const query = (req.query.q as string) || '';
-      const page = Math.max(1, Math.min(100, parseInt((req.query.page as string) || '1', 10) || 1));
-      const games = await searchFitGirl(query, page);
-      res.json({ games });
+      const page = Math.max(1, Math.min(1000, parseInt((req.query.page as string) || '1', 10) || 1));
+      const result = await searchFitGirlPage(query, page);
+      res.json(result);
     } catch (e: any) {
       res.status(500).json({ error: e.message || 'Failed to search FitGirl' });
+    }
+  });
+
+  app.get('/api/fitgirl/categories', async (req, res) => {
+    try {
+      const allowed = new Set([
+        'multiplayer', 'shooter', 'survival', 'open-world', 'rpg', 'racing',
+        'horror', 'strategy', 'simulation', 'sports', 'adventure', 'action',
+      ]);
+      const filters = Array.from(new Set(String(req.query.filters || '')
+        .split(',').map((value) => value.trim()).filter(Boolean)));
+      if (!filters.length || filters.some((filter) => !allowed.has(filter))) {
+        return res.status(400).json({ error: 'Choose one or more supported game categories.' });
+      }
+      const page = Math.max(1, Math.min(1000, parseInt(String(req.query.page || '1'), 10) || 1));
+      const query = String(req.query.q || '').trim().slice(0, 100);
+      const result = await fetchFitGirlCategoryGames(filters, page, query);
+      res.json(result);
+    } catch (error: any) {
+      res.status(502).json({ error: error.message || 'FitGirl category catalog is temporarily unavailable.' });
     }
   });
 
