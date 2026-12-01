@@ -17,7 +17,7 @@ import { LibraryView } from './components/LibraryView';
 import { SystemHealthView } from './components/SystemHealthView';
 import { PerformanceBoostView, type PerformanceMode } from './components/PerformanceBoostView';
 
-const APP_VERSION = '1.2.35';
+const APP_VERSION = '1.2.36';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<NavTab>('search');

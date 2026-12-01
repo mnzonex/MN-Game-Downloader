@@ -11,6 +11,7 @@ import {
 import { GameItem, GameDownloadOption } from '../types';
 import { GAME_SOURCES, SOURCE_PAGE_SIZE, type SourceId, getSource } from '../sources/registry';
 import { GAME_FILTERS, matchesGameFilter, matchesGameFilters, type GameFilterId } from '../services/gameFilters';
+import { shouldFetchNextCatalogPage, removeAlreadyLoadedCatalogGames, isNormalCatalogEnd } from '../services/catalogPagination';
 import type { PerformanceMode } from './PerformanceBoostView';
 
 function captureProductEvent(eventName: string, properties: Record<string, unknown> = {}) {
@@ -127,7 +128,7 @@ export const SearchScraperView: React.FC<{
     const activeSource = sourceRef.current;
     captureProductEvent('game_source_viewed', { source_id: activeSource });
     const currentFeed = feeds[activeSource];
-    if (!currentFeed.loaded && !currentFeed.loading) void fetchFeed('', 1, false, activeSource, selectedGameFilters);
+    if (!currentFeed.loaded && !currentFeed.loading) void fetchFeed('', 1, false, activeSource);
   }, [active, isUniversalSearch]);
 
   const handleSwitchSource = (newSource: SourceId) => {
@@ -138,9 +139,9 @@ export const SearchScraperView: React.FC<{
     setSelectedGame(null);
     const feed = feeds[newSource];
     if (newSource === 'fitgirl') {
-      void fetchFeed('', 1, false, newSource, selectedGameFilters);
+      void fetchFeed('', 1, false, newSource);
     } else if (!feed.loaded && !feed.loading) {
-      void fetchFeed('', 1, false, newSource, selectedGameFilters);
+      void fetchFeed('', 1, false, newSource);
     }
   };
 
@@ -188,7 +189,7 @@ export const SearchScraperView: React.FC<{
     });
   }, [games, active, performanceMode, isUniversalSearch]);
 
-  const fetchFeed = async (query: string, pageNum: number = 1, append: boolean = false, src?: SourceId, filters: GameFilterId[] = selectedGameFilters) => {
+  const fetchFeed = async (query: string, pageNum: number = 1, append: boolean = false, src?: SourceId) => {
     const activeSource = src ?? source;
     if (pageNum === 1) controllersRef.current[activeSource]?.abort();
     const controller = new AbortController();
@@ -222,9 +223,6 @@ export const SearchScraperView: React.FC<{
         endpoint = query.trim() ? `/api/steam/search?q=${encodedQuery}&page=${pageNum}` : `/api/steam/free?page=${pageNum}`;
       } else if (activeSource === "epic") {
         endpoint = query.trim() ? `/api/epic/search?q=${encodedQuery}&page=${pageNum}` : `/api/epic/free?page=${pageNum}`;
-      } else if (filters.length > 0) {
-        const encodedFilters = encodeURIComponent(filters.filter((filter) => filter !== 'all').join(','));
-        endpoint = "/api/fitgirl/categories?filters=" + encodedFilters + "&page=" + pageNum + (query.trim() ? "&q=" + encodedQuery : "");
       } else {
         endpoint = query.trim()
           ? "/api/fitgirl/search?q=" + encodedQuery + "&page=" + pageNum
@@ -249,24 +247,30 @@ export const SearchScraperView: React.FC<{
       }
 
       if (reqId !== requestIdRef.current[activeSource]) return;
-      const firstBatch = validGames.slice(0, SOURCE_PAGE_SIZE);
-      const buffered = validGames.slice(SOURCE_PAGE_SIZE);
-      const upstreamHasMore = typeof data.hasMore === "boolean"
-        ? data.hasMore
-        : validGames.length >= SOURCE_PAGE_SIZE;
+      const upstreamHasMore = shouldFetchNextCatalogPage(
+        activeSource,
+        data.hasMore,
+        validGames.length,
+        SOURCE_PAGE_SIZE,
+      );
 
       setFeeds(prev => {
         const current = prev[activeSource];
-        const existingIds = new Set(current.games.map(game => game.id));
-        const additions = firstBatch.filter(game => !existingIds.has(game.id));
+        const alreadyLoaded = append
+          ? [...current.games, ...current.bufferedGames]
+          : [];
+        const uniquePageGames = removeAlreadyLoadedCatalogGames(validGames, alreadyLoaded);
+        const firstBatch = uniquePageGames.slice(0, SOURCE_PAGE_SIZE);
+        const buffered = uniquePageGames.slice(SOURCE_PAGE_SIZE);
         return {
           ...prev,
           [activeSource]: {
             ...current,
-            games: append ? [...current.games, ...additions] : firstBatch,
+            games: append ? [...current.games, ...firstBatch] : firstBatch,
             bufferedGames: append ? [...current.bufferedGames, ...buffered] : buffered,
             page: Number(data.page || pageNum),
-            hasMore: buffered.length > 0 || upstreamHasMore,
+            // If the provider repeats a page, stop rather than requesting it forever.
+            hasMore: buffered.length > 0 || (upstreamHasMore && uniquePageGames.length > 0),
             loading: false,
             loadingMore: false,
             loaded: true,
@@ -276,11 +280,16 @@ export const SearchScraperView: React.FC<{
       });
     } catch (err: any) {
       if (reqId !== requestIdRef.current[activeSource] || controller.signal.aborted) return;
+      const reachedFitGirlEnd = isNormalCatalogEnd(activeSource, append, pageNum, err.message);
       setFeeds(prev => ({
         ...prev,
         [activeSource]: {
-          ...prev[activeSource], loading: false, loadingMore: false, loaded: true,
-          error: err.message || "Failed to fetch games",
+          ...prev[activeSource],
+          loading: false,
+          loadingMore: false,
+          loaded: true,
+          hasMore: reachedFitGirlEnd ? false : prev[activeSource].hasMore,
+          error: reachedFitGirlEnd ? null : (err.message || "Failed to fetch games"),
         },
       }));
     } finally {
@@ -408,7 +417,7 @@ export const SearchScraperView: React.FC<{
     }
     if (loadMoreInFlightRef.current) return;
     loadMoreInFlightRef.current = true;
-    void fetchFeed(searchQuery, page + 1, true, source, selectedGameFilters).finally(() => {
+    void fetchFeed(searchQuery, page + 1, true, source).finally(() => {
       loadMoreInFlightRef.current = false;
     });
   };
@@ -437,7 +446,7 @@ export const SearchScraperView: React.FC<{
     if (isUniversalSearch) {
       void fetchUniversalFeed(searchQuery, 1, false);
     } else {
-      void fetchFeed(searchQuery, 1, false, source, selectedGameFilters);
+      void fetchFeed(searchQuery, 1, false, source);
     }
   };
 
@@ -1015,9 +1024,7 @@ export const SearchScraperView: React.FC<{
                         : [...selectedGameFilters, filter.id];
                     setSelectedGameFilters(nextFilters);
                     captureProductEvent('game_filter_selected', { selected_filters: nextFilters, filter_id: filter.id });
-                    if (!isUniversalSearch && source === 'fitgirl') {
-                      void fetchFeed(searchQuery, 1, false, source, nextFilters);
-                    }
+
                   }}
                   aria-pressed={selected}
                   className={"rounded-full border px-3 py-1.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 " + (
@@ -1033,7 +1040,7 @@ export const SearchScraperView: React.FC<{
           </div>
           {selectedGameFilters.length > 0 && (
             <p className="mt-2 text-[11px] text-slate-500">
-              {selectedGameFilters.length} categories selected · games matching any selected category are shown. FitGirl uses its matching category archives.
+              {selectedGameFilters.length} categories selected · games matching any selected category are shown as more pages load.
             </p>
           )}
         </div>
@@ -1131,7 +1138,6 @@ export const SearchScraperView: React.FC<{
                     ) : (
                       <button type="button" onClick={() => {
                         setSelectedGameFilters([]);
-                        if (!isUniversalSearch && source === 'fitgirl') void fetchFeed(searchQuery, 1, false, source, []);
                       }} className="mn-button-primary">
                         Clear filters
                       </button>

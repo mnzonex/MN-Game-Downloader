@@ -34,39 +34,7 @@ function canonicalGameUrl(href: string): string | null {
   } catch { return null; }
 }
 
-function hasNextArchivePage($: any, articleCount: number): boolean {
-  const nextHref = $('a.next.page-numbers, .nav-links a.next, .navigation a.next, a[rel="next"], link[rel="next"], .pagination a.next')
-    .first().attr('href') || '';
-  if (nextHref && canonicalGameUrl(nextHref)) return true;
-
-  const currentPage = Number.parseInt($('.page-numbers.current').first().text().trim(), 10);
-  const numericPages = $('.page-numbers').map((_, element) => Number.parseInt($(element).text().trim(), 10))
-    .get().filter((value: number) => Number.isFinite(value) && value > 0);
-  if (Number.isFinite(currentPage) && currentPage > 0 && numericPages.length > 0) {
-    return currentPage < Math.max(...numericPages);
-  }
-
-  // FitGirl normally renders ten posts per archive page. This fallback is used
-  // only when the theme omits all pagination controls.
-  return articleCount >= 10;
-}
-
-const FITGIRL_FILTER_TAGS: Record<string, string[]> = {
-  multiplayer: ['multiplayer-only'],
-  shooter: ['shooter', 'shoot-em-up'],
-  survival: ['survival'],
-  'open-world': ['open-world'],
-  rpg: ['rpg', 'action-rpg'],
-  racing: ['racing'],
-  horror: ['horror'],
-  strategy: ['strategy'],
-  simulation: ['simulation'],
-  sports: ['sports'],
-  adventure: ['adventure'],
-  action: ['action'],
-};
-
-export async function fetchFitGirlPopularPage(page: number = 1): Promise<{ games: GameItem[]; page: number; hasMore: boolean }> {
+export async function fetchFitGirlPopular(page: number = 1): Promise<GameItem[]> {
   try {
     const games: GameItem[] = [];
 
@@ -124,9 +92,7 @@ export async function fetchFitGirlPopularPage(page: number = 1): Promise<{ games
           }
         });
         await Promise.allSettled(coverPromises);
-        // The popular-repacks page is a curated first batch. Continue with
-        // the normal chronological archive when the user reaches its end.
-        return { games, page, hasMore: true };
+        return games;
       }
     }
 
@@ -181,20 +147,16 @@ export async function fetchFitGirlPopularPage(page: number = 1): Promise<{ games
     }
 
     if (!games.length) throw new Error('FitGirl responded, but its game list could not be read. The site layout may have changed.');
-    return { games, page, hasMore: hasNextArchivePage($, articles.length) };
+    return games;
   } catch (err) {
     console.error('Error fetching FitGirl popular feed:', err);
     throw err;
   }
 }
 
-export async function fetchFitGirlPopular(page: number = 1): Promise<GameItem[]> {
-  return (await fetchFitGirlPopularPage(page)).games;
-}
-
-export async function searchFitGirlPage(query: string, page: number = 1): Promise<{ games: GameItem[]; page: number; hasMore: boolean }> {
+export async function searchFitGirl(query: string, page: number = 1): Promise<GameItem[]> {
   if (!query || !query.trim()) {
-    return fetchFitGirlPopularPage(page);
+    return fetchFitGirlPopular(page);
   }
 
   try {
@@ -202,7 +164,7 @@ export async function searchFitGirlPage(query: string, page: number = 1): Promis
       ? `/?s=${encodeURIComponent(query.trim())}`
       : `/page/${page}/?s=${encodeURIComponent(query.trim())}`;
     const res = await robustGet(searchPath);
-    if (!res || !res.data) return { games: [], page, hasMore: false };
+    if (!res || !res.data) return [];
 
     const $ = cheerio.load(res.data);
     const games: GameItem[] = [];
@@ -269,119 +231,11 @@ export async function searchFitGirlPage(query: string, page: number = 1): Promis
     });
 
     await Promise.allSettled(coverPromises);
-    return { games, page, hasMore: hasNextArchivePage($, articles.length) };
+    return games;
   } catch (err) {
     console.error('Error searching FitGirl:', err);
     throw err;
   }
-}
-
-export async function searchFitGirl(query: string, page: number = 1): Promise<GameItem[]> {
-  return (await searchFitGirlPage(query, page)).games;
-}
-
-
-export async function fetchFitGirlCategoryGames(
-  selectedFilters: string[],
-  page: number = 1,
-  query: string = '',
-): Promise<{ games: GameItem[]; page: number; hasMore: boolean }> {
-  const slugs = Array.from(new Set(
-    selectedFilters.flatMap((filter) => FITGIRL_FILTER_TAGS[filter] || [])
-  ));
-  if (slugs.length === 0) {
-    throw new Error('Select at least one supported FitGirl category.');
-  }
-
-  const loaders: Array<() => Promise<{ games: GameItem[]; hasMore: boolean; slug: string }>> =
-    slugs.map((slug) => async () => {
-    const archivePath = page > 1
-      ? '/tag/' + slug + '/page/' + page + '/'
-      : '/tag/' + slug + '/';
-    const querySuffix = query.trim() ? '?s=' + encodeURIComponent(query.trim().slice(0, 100)) : '';
-    const response = await robustGet(archivePath + querySuffix, 20000);
-    const $ = cheerio.load(response.data);
-    const articles = $('article.post');
-    const games: GameItem[] = [];
-
-    for (let index = 0; index < articles.length; index++) {
-      const article = articles[index];
-      const titleLink = $(article).find('.entry-title a').first();
-      const rawTitle = titleLink.text().trim();
-      const siteUrl = canonicalGameUrl(titleLink.attr('href') || '');
-      if (!rawTitle || !siteUrl || /\b(?:digest|upcoming repacks)\b/i.test(rawTitle)) continue;
-
-      const text = $(article).find('.entry-summary, .entry-content').text();
-      const features = Array.from(new Set(
-        $(article).find('a[rel~="tag"], .tags-links a, .entry-tags a, .tag-links a, .post-tags a')
-          .map((_, tag) => $(tag).text().replace(/\s+/g, ' ').trim()).get().filter(Boolean)
-      ));
-      const cover = $(article).find('.entry-content img').first().attr('src')
-        || $(article).find('img').first().attr('data-src')
-        || $(article).find('img').first().attr('src')
-        || '';
-      const repackSize = text.match(/Repack Size:\s*(?:from\s*)?([0-9.]+\s*(?:GB|MB|TB))/i)?.[1] || '';
-      const originalSize = text.match(/Original Size:\s*([0-9.]+\s*(?:GB|MB|TB))/i)?.[1] || '';
-
-      games.push({
-        id: 'fg-' + siteUrl.replace(/[^a-zA-Z0-9]/g, ''),
-        title: rawTitle.replace(/^(?:Repack\s*:\s*|FitGirl\s*:\s*)/i, '').trim(),
-        cover,
-        size: repackSize || originalSize || 'Repack',
-        repackSizeStr: repackSize,
-        originalSizeStr: originalSize,
-        repacker: 'FitGirl Repacks',
-        siteBadge: 'FITGIRL',
-        siteUrl,
-        category: 'Lossless Repack',
-        features,
-        description: text.slice(0, 500),
-        releaseDate: '',
-        screenshots: cover ? [cover] : [],
-        downloads: [],
-      });
-    }
-
-    return { games, hasMore: hasNextArchivePage($, articles.length), slug };
-  });
-
-  // FitGirl does not expose a general "Multiplayer" tag archive. Supplement
-  // its Multiplayer-only tag with title search so games such as Euro Truck
-  // Simulator 2 (whose title explicitly includes Multiplayer) are not missed.
-  if (selectedFilters.includes('multiplayer')) {
-    loaders.push(async () => {
-      const searchResults = await searchFitGirlPage(query.trim() || 'multiplayer', page);
-      return { ...searchResults, slug: 'multiplayer-search' };
-    });
-  }
-
-  // Keep upstream requests bounded when a user selects many categories.
-  // This avoids hammering FitGirl with a dozen simultaneous archive fetches.
-  const results: PromiseSettledResult<{ games: GameItem[]; hasMore: boolean; slug: string }>[] = [];
-  for (let offset = 0; offset < loaders.length; offset += 3) {
-    const batch = await Promise.allSettled(loaders.slice(offset, offset + 3).map((load) => load()));
-    results.push(...batch);
-  }
-  const successful = results
-    .filter((result): result is PromiseFulfilledResult<{ games: GameItem[]; hasMore: boolean; slug: string }> => result.status === 'fulfilled')
-    .map((result) => result.value);
-  if (successful.length === 0) {
-    const firstFailure = results.find((result): result is PromiseRejectedResult => result.status === 'rejected');
-    throw firstFailure?.reason || new Error('The selected FitGirl category archives are unavailable.');
-  }
-
-  const unique = new Map<string, GameItem>();
-  for (const result of successful) {
-    for (const game of result.games) {
-      if (!unique.has(game.id)) unique.set(game.id, game);
-    }
-  }
-
-  return {
-    games: Array.from(unique.values()),
-    page,
-    hasMore: successful.some((result) => result.hasMore),
-  };
 }
 
 export async function fetchFitGirlGameDetails(siteUrl: string): Promise<{
