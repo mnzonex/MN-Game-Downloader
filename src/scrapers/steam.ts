@@ -122,6 +122,7 @@ function toGameItem(row: SteamSearchRow, details: SteamAppDetails): GameItem {
   const genres = (details.genres || [])
     .map((genre) => genre.description || "")
     .filter((genre) => genre && genre.toLowerCase() !== "free to play");
+  const features = (details.categories || []).map((category) => category.description || "").filter(Boolean);
   const description = load(String(details.short_description || details.about_the_game || details.detailed_description || ""))
     .text().replace(/\s+/g, " ").trim();
   const storeUrl = safeSteamStoreUrl(appId);
@@ -139,6 +140,8 @@ function toGameItem(row: SteamSearchRow, details: SteamAppDetails): GameItem {
     sourceAction: "official-store",
     siteUrl: storeUrl,
     category: genres.slice(0, 3).join(", ") || "Free-to-play game",
+    genres,
+    features,
     description: description.slice(0, 1200),
     releaseDate: details.release_date?.date || row.released || "",
     screenshots: (details.screenshots || [])

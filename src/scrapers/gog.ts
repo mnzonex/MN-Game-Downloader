@@ -106,6 +106,7 @@ function toGameItem(product: GogProduct): GameItem {
   const genres = (product.genres || [])
     .map((genre) => typeof genre === "string" ? genre : genre.name || "")
     .filter(Boolean);
+  const features = (product.tags || []).map((tag) => tag.name || "").filter(Boolean);
 
   return {
     id: `gog-${id}`,
@@ -121,6 +122,8 @@ function toGameItem(product: GogProduct): GameItem {
     sourceAction: "official-store",
     siteUrl: safeStoreUrl(product.storeLink, product.slug),
     category: genres.slice(0, 3).join(", ") || "Free PC Game",
+    genres,
+    features,
     description: "Official GOG free-game listing. Secure installers are available through your own GOG account.",
     releaseDate: formatGogDate(product.releaseDate || product.storeReleaseDate),
     screenshots: Array.isArray(product.screenshots)

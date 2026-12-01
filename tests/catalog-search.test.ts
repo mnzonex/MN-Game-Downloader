@@ -58,6 +58,7 @@ const steamHtml = '<a class="search_result_row" data-ds-appid="570">' +
             platforms: { windows: true, mac: true, linux: true },
             header_image: "https://cdn.akamai.steamstatic.com/steam/apps/570/header.jpg",
             genres: [{ description: "Free to Play" }, { description: "Action" }],
+            categories: [{ description: "Multi-player" }, { description: "Online PvP" }],
             developers: ["Valve"],
             publishers: ["Valve"],
           },
@@ -75,12 +76,16 @@ async function run() {
     assert.equal(gog.games.length, 1);
     assert.equal(gog.games[0].title, "Beneath a Steel Sky (1994)");
     assert.equal(gog.games[0].sourceId, "gog");
+    assert.deepEqual(gog.games[0].genres, ["Adventure"], "GOG genre metadata must reach filters");
+    assert.deepEqual(gog.games[0].features, ["Free Game"], "GOG tags must reach filters");
     assert.equal(gog.hasMore, false);
 
     const steam = await searchSteamFreeGames("Dota 2", 1);
     assert.equal(steam.games.length, 1);
     assert.equal(steam.games[0].title, "Dota 2");
     assert.equal(steam.games[0].sourceId, "steam");
+    assert.deepEqual(steam.games[0].genres, ["Action"], "Steam genres must reach filters");
+    assert.deepEqual(steam.games[0].features, ["Multi-player", "Online PvP"], "Steam feature categories must reach filters");
     assert.equal(steam.hasMore, false);
 
     const gogCall = calls.find((call) => call.url.startsWith("https://catalog.gog.com/v1/catalog"));

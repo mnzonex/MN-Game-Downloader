@@ -90,6 +90,7 @@ function mapOffer(element: EpicElement, offer: EpicPromotion, status: "free-now"
   const siteUrl = safeStoreUrl(element);
   const categories = (element.categories || []).map((item) => item.path || "").filter(Boolean);
   const genres = (element.genres || []).map((item) => item.name || "").filter(Boolean);
+  const features = categories;
   const start = offer.startDate || "";
   const end = offer.endDate || "";
   return {
@@ -106,6 +107,8 @@ function mapOffer(element: EpicElement, offer: EpicPromotion, status: "free-now"
     sourceAction: "official-store",
     siteUrl,
     category: genres.slice(0, 3).join(", ") || categories.slice(0, 2).join(", ") || "Epic Games Store offer",
+    genres,
+    features,
     description: String(element.description || "Official Epic Games Store free-game promotion. Claim it through your own Epic Games account during the offer period."),
     releaseDate: formatDate(element.releaseInfo?.[0]?.releaseDate),
     screenshots: (element.keyImages || []).map((image) => image.url || "").filter((url) => url.startsWith("https://")).slice(0, 8),

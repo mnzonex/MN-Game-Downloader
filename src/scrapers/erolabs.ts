@@ -136,6 +136,7 @@ export async function fetchErolabsPopular(page: number = 1): Promise<GameItem[]>
         const gamePageUrl = normalizeGamePageUrl(g.gameUrl);
         if (!gamePageUrl) return null;
         const genres = g.gameGenre ? g.gameGenre.map((genre) => genre.name) : [];
+        const features = g.gameTags ? g.gameTags.map((tag) => tag.name) : [];
         const winSize = extractWindowsSize(details);
 
         return {
@@ -148,6 +149,8 @@ export async function fetchErolabsPopular(page: number = 1): Promise<GameItem[]>
           siteBadge: 'EROLABS',
           siteUrl: gamePageUrl,
           category: genres.join(', ') || 'Adult Game',
+          genres,
+          features,
           description: g.brief || '',
           releaseDate: '',
           screenshots: g.indexIcon ? [g.indexIcon] : [],
@@ -204,6 +207,7 @@ export async function searchErolabs(query: string, page: number = 1): Promise<Ga
         const gamePageUrl = normalizeGamePageUrl(g.gameUrl);
         if (!gamePageUrl) return null;
         const genres = g.gameGenre ? g.gameGenre.map((genre) => genre.name) : [];
+        const features = g.gameTags ? g.gameTags.map((tag) => tag.name) : [];
         const winSize = extractWindowsSize(details);
 
         return {
@@ -216,6 +220,8 @@ export async function searchErolabs(query: string, page: number = 1): Promise<Ga
           siteBadge: 'EROLABS',
           siteUrl: gamePageUrl,
           category: genres.join(', ') || 'Adult Game',
+          genres,
+          features,
           description: g.brief || '',
           releaseDate: '',
           screenshots: g.indexIcon ? [g.indexIcon] : [],

@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { GameItem, GameDownloadOption } from '../types';
 import { GAME_SOURCES, SOURCE_PAGE_SIZE, type SourceId, getSource } from '../sources/registry';
+import { GAME_FILTERS, matchesGameFilter, type GameFilterId } from '../services/gameFilters';
 import type { PerformanceMode } from './PerformanceBoostView';
 
 function captureProductEvent(eventName: string, properties: Record<string, unknown> = {}) {
@@ -33,6 +34,8 @@ interface LoadedDetails {
   offerStatus?: "free-now" | "upcoming";
   offerStart?: string;
   offerEnd?: string;
+  genres?: string[];
+  features?: string[];
 }
 
 interface SourceFeed {
@@ -62,35 +65,8 @@ const sourceTone: Record<string, string> = {
 
 const isSourceUnavailable = (message: string) => /\b(502|503|504)\b|bad gateway|upstream|could not reach|network error|timed?\s*out/i.test(message);
 
-// Strong multiplayer keywords — must appear explicitly in game description/title
-const MULTIPLAYER_KEYWORDS = [
-  'multiplayer',
-  'co-op',
-  'coop',
-  'pvp',
-  'split-screen',
-  'splitscreen',
-  'cooperative',
-  'cross-play',
-  'crossplay',
-];
-
-// Only return true when the keyword appears in the detailed description OR the game TITLE explicitly
-const isMultiplayer = (game: GameItem, details?: LoadedDetails | null) => {
-  const titleStr = (game.title || '').toLowerCase();
-  
-  // 1. Check title immediately (works on main screen before details load)
-  const inTitle = MULTIPLAYER_KEYWORDS.some(kw => titleStr.includes(kw));
-  if (inTitle) return true;
-
-  // 2. If details are loaded, check description
-  if (details) {
-    const detailDesc = (details.description || '').toLowerCase();
-    return MULTIPLAYER_KEYWORDS.some(kw => detailDesc.includes(kw));
-  }
-
-  return false;
-};
+const isMultiplayer = (game: GameItem, details?: LoadedDetails | null) =>
+  matchesGameFilter(game, "multiplayer", details);
 
 import { addTorrent, scheduleTorrent, formatSize } from '../services/downloadApi';
 import { ScheduleDownloadModal } from './ScheduleDownloadModal';
@@ -107,6 +83,10 @@ export const SearchScraperView: React.FC<{
   const [repairing, setRepairing] = useState(false);
   const [repairSelection, setRepairSelection] = useState<{ magnet: string; folder: string; title: string; cover?: string } | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [activeGameFilter, setActiveGameFilter] = useState<GameFilterId>('all');
+  const [filterMetadataLoading, setFilterMetadataLoading] = useState(false);
+  const filterMetadataPendingRef = useRef(0);
+  const filterMetadataRequestedRef = useRef<Set<string>>(new Set());
   const [selectedGame, setSelectedGame] = useState<GameItem | null>(null);
   const [fetchingDetails, setFetchingDetails] = useState(false);
   const [detailsLoaded, setDetailsLoaded] = useState<Record<string, LoadedDetails>>({});
@@ -142,6 +122,7 @@ export const SearchScraperView: React.FC<{
   const sourceLabel = isUniversalSearch ? "all sources" : currentSource.label;
   const activeFeed = isUniversalSearch ? universalFeed : feeds[source];
   const { games, bufferedGames, loading, loadingMore, page, hasMore, error } = activeFeed;
+  const filteredGames = games.filter((game) => matchesGameFilter(game, activeGameFilter, detailsLoaded[game.id]));
 
   useEffect(() => {
     if (!active || isUniversalSearch) return;
@@ -193,6 +174,8 @@ export const SearchScraperView: React.FC<{
                 originalSizeStr: data.originalSizeStr,
                 cover: data.cover,
                 screenshots: data.screenshots || [],
+                genres: Array.isArray(data.genres) ? data.genres : game.genres || [],
+                features: Array.isArray(data.features) ? data.features : game.features || [],
               }
             }));
           }
@@ -419,6 +402,7 @@ export const SearchScraperView: React.FC<{
   // Load the next batch as the user approaches the end of the current feed.
   useEffect(() => {
     if (!active || !hasMore || loading || loadingMore || !autoLoadSentinelRef.current) return;
+    if (activeGameFilter !== 'all' && filteredGames.length === 0) return;
     const target = autoLoadSentinelRef.current;
     const root = target.closest('.mn-browser-feed');
     const observer = new IntersectionObserver((entries) => {
@@ -426,7 +410,56 @@ export const SearchScraperView: React.FC<{
     }, { root, rootMargin: '0px 0px 180px 0px', threshold: 0 });
     observer.observe(target);
     return () => observer.disconnect();
-  }, [active, source, searchQuery, page, games.length, hasMore, loading, loadingMore, bufferedGames.length]);
+  }, [active, source, searchQuery, page, games.length, hasMore, loading, loadingMore, bufferedGames.length, activeGameFilter, filteredGames.length]);
+
+  useEffect(() => {
+    if (!active || activeGameFilter === "all" || games.length === 0) return;
+    const candidates = games.filter((game) => {
+      const fitgirl = game.sourceId === "fitgirl" || game.siteBadge === "FITGIRL" || game.id.startsWith("fg-");
+      return fitgirl && !detailsLoaded[game.id] && !filterMetadataRequestedRef.current.has(game.id);
+    }).slice(0, 12);
+    if (candidates.length === 0) return;
+
+    candidates.forEach((game) => filterMetadataRequestedRef.current.add(game.id));
+    filterMetadataPendingRef.current += candidates.length;
+    setFilterMetadataLoading(true);
+    void Promise.all(candidates.map(async (game) => {
+      try {
+        const response = await apiFetch("/api/fitgirl/details?siteUrl=" + encodeURIComponent(game.siteUrl), {
+          signal: AbortSignal.timeout(15000),
+        });
+        if (!response.ok) return null;
+        const data = await response.json();
+        return {
+          id: game.id,
+          details: {
+            downloads: data.downloads || [],
+            partsCount: data.partsCount || 0,
+            description: data.description || game.description,
+            repackSizeStr: data.repackSizeStr || game.repackSizeStr,
+            originalSizeStr: data.originalSizeStr || game.originalSizeStr,
+            cover: game.cover || data.cover || "",
+            screenshots: Array.isArray(data.screenshots) ? data.screenshots : game.screenshots || [],
+            features: Array.isArray(data.features) ? data.features : game.features || [],
+            genres: Array.isArray(data.genres) ? data.genres : game.genres || [],
+          } satisfies LoadedDetails,
+        };
+      } catch {
+        return null;
+      }
+    })).then((results) => {
+      const loaded = results.filter((item): item is NonNullable<typeof item> => item !== null);
+      if (loaded.length > 0) {
+        setDetailsLoaded((previous) => ({
+          ...previous,
+          ...Object.fromEntries(loaded.map((item) => [item.id, item.details])),
+        }));
+      }
+    }).finally(() => {
+      filterMetadataPendingRef.current = Math.max(0, filterMetadataPendingRef.current - candidates.length);
+      setFilterMetadataLoading(filterMetadataPendingRef.current > 0);
+    });
+  }, [active, activeGameFilter, games, detailsLoaded, isUniversalSearch]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -487,6 +520,8 @@ export const SearchScraperView: React.FC<{
             downloads: data.downloads || [],
             partsCount: data.partsCount || 0,
             description: data.description || game.description,
+            genres: Array.isArray(data.genres) ? data.genres : game.genres || [],
+            features: Array.isArray(data.features) ? data.features : game.features || [],
             developer: data.developer || game.developer,
             publisher: data.publisher || game.publisher,
             releaseDate: data.releaseDate || game.releaseDate,
@@ -530,8 +565,8 @@ export const SearchScraperView: React.FC<{
       toast.error('No download link available for this option.');
       return;
     }
-    // FitGirl uses magnet links → show pre-download inspect modal (seeder check + file list)
-    // EroLabs uses HTTP direct links → skip inspect, go straight to schedule modal
+    // FitGirl uses magnet links â†’ show pre-download inspect modal (seeder check + file list)
+    // EroLabs uses HTTP direct links â†’ skip inspect, go straight to schedule modal
     if (selectedGame?.sourceAction === 'official-store' || ['GOG', 'STEAM', 'EPIC'].includes(selectedGame?.siteBadge || '')) {
       toast.info('This title is installed through its official store. Use the Open Store action on its details page.');
       return;
@@ -554,7 +589,7 @@ export const SearchScraperView: React.FC<{
     setIsAdding(idx);
     try {
       await addTorrent(rawUrl, selectedGame.title, selectedGame.cover || currentDetails?.cover, selectedGame.sourceId || source);
-      toast.success('Download started! 🚀');
+      toast.success('Download started! ðŸš€');
       if (onSwitchToDownloads) {
         onSwitchToDownloads();
       }
@@ -580,7 +615,7 @@ export const SearchScraperView: React.FC<{
     setIsAdding(idx);
     try {
       await addTorrent(rawUrl, selectedGame.title, selectedGame.cover || currentDetails?.cover, selectedGame.sourceId || source);
-      toast.success('Download started! 🚀');
+      toast.success('Download started! ðŸš€');
       if (onSwitchToDownloads) {
         onSwitchToDownloads();
       }
@@ -600,7 +635,7 @@ export const SearchScraperView: React.FC<{
       await scheduleTorrent(rawUrl, selectedGame.title, scheduledAtMs, selectedGame.cover || currentDetails?.cover, selectedGame.sourceId || source);
       const timeStr = new Date(scheduledAtMs).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true });
       const dateStr = new Date(scheduledAtMs).toLocaleDateString([], { month: 'short', day: 'numeric' });
-      toast.success(`Download scheduled for ${dateStr} at ${timeStr}! ⏰`, {
+      toast.success(`Download scheduled for ${dateStr} at ${timeStr}! â°`, {
         description: `Added "${selectedGame.title}" to Downloads in Scheduled status.`,
       });
       if (onSwitchToDownloads) {
@@ -613,7 +648,7 @@ export const SearchScraperView: React.FC<{
 
   const currentDetails = selectedGame ? detailsLoaded[selectedGame.id] : null;
 
-  // ─── GAME DETAIL PAGE ────────────────────────────────────────────────────────
+  // â”€â”€â”€ GAME DETAIL PAGE â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   if (selectedGame) {
     const selectedSourceId: SourceId = selectedGame.sourceId ||
       (selectedGame.siteBadge === "EROLABS" ? "erolabs" : selectedGame.siteBadge === "GOG" ? "gog" : selectedGame.siteBadge === "STEAM" ? "steam" : selectedGame.siteBadge === "EPIC" ? "epic" : "fitgirl");
@@ -721,7 +756,7 @@ export const SearchScraperView: React.FC<{
                   <div className="rounded-xl p-4 text-xs space-y-2" style={{background:"var(--mn-accent-soft)",border:"1px solid var(--mn-accent-border)",color:"var(--mn-text)"}}>
                     <div className="flex items-center gap-2 font-bold">
                       <ShieldCheck className="w-4 h-4" style={{color:"var(--mn-accent-strong)"}}/>
-                      {selectedSourceId === "epic" ? offerStatus === "upcoming" ? "Upcoming free offer" : "Free giveaway — claim before it ends" : selectedSourceId === "steam" ? "Free-to-play on Steam" : "Official GOG listing"}
+                      {selectedSourceId === "epic" ? offerStatus === "upcoming" ? "Upcoming free offer" : "Free giveaway â€” claim before it ends" : selectedSourceId === "steam" ? "Free-to-play on Steam" : "Official GOG listing"}
                     </div>
                     {selectedSourceId === "epic" && (
                       <div className="space-y-1">
@@ -775,12 +810,12 @@ export const SearchScraperView: React.FC<{
                     </div>
                   ) : selectedGame.siteBadge === 'EROLABS' ? (
                     <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-xs space-y-1">
-                      <p className="font-bold">⚠️ No direct download files available for this game.</p>
+                      <p className="font-bold">âš ï¸ No direct download files available for this game.</p>
                       <p className="text-amber-700">This is a paid web-store game on EroLabs (requires coins). You can click the <strong>EroLabs Page</strong> link above to open it in your browser.</p>
                     </div>
                   ) : (
                     <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-xs font-semibold">
-                      ⚠️ No download links found for this game. Try opening the FitGirl page directly.
+                      âš ï¸ No download links found for this game. Try opening the FitGirl page directly.
                     </div>
                   )
                 )}
@@ -801,7 +836,7 @@ export const SearchScraperView: React.FC<{
                             </span>
                             {selectedGame.siteBadge === 'EROLABS' ? (
                               <span className="bg-blue-100 text-blue-800 text-xs font-bold px-2.5 py-0.5 rounded border border-blue-200 flex items-center gap-1">
-                                🪟 Windows
+                                ðŸªŸ Windows
                               </span>
                             ) : (
                               <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-2.5 py-0.5 rounded border border-emerald-200">
@@ -815,7 +850,7 @@ export const SearchScraperView: React.FC<{
                           {(Array.isArray(opt.url) ? opt.url[0] : opt.url)?.startsWith('magnet:') && <button disabled={repairing || isAdding !== null} onClick={() => handleRepair(opt)}
                             title="Select the original repack folder or its parent. Must match this exact game version."
                             className="px-4 py-3 text-sm font-bold border border-emerald-300 rounded-xl text-emerald-800 disabled:opacity-50">
-                            {repairing ? 'Finding game files…' : 'Repair files'}
+                            {repairing ? 'Finding game filesâ€¦' : 'Repair files'}
                           </button>}
                           <button
                             onClick={() => handleOpenDownloadModal(opt, idx)}
@@ -901,7 +936,7 @@ export const SearchScraperView: React.FC<{
           </div>
         )}
 
-        {/* Modal: Pre-download inspect — seeder check + file list (FitGirl magnet only) */}
+        {/* Modal: Pre-download inspect â€” seeder check + file list (FitGirl magnet only) */}
         {repairSelection && <RepairModal {...repairSelection} onClose={() => setRepairSelection(null)} onStarted={() => { setRepairSelection(null); toast.success('Repair started'); onSwitchToDownloads?.(); }} />}
         <PreDownloadInspectModal
           isOpen={!!pendingInspectOption}
@@ -927,7 +962,7 @@ export const SearchScraperView: React.FC<{
     );
   }
 
-  // ─── STORE FEED / GRID VIEW ─────────────────────────────────────────────────
+  // â”€â”€â”€ STORE FEED / GRID VIEW â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   return (
     <div className="mn-browser-layout">
       <div className="mn-browser-main">
@@ -936,7 +971,7 @@ export const SearchScraperView: React.FC<{
         <div className="mn-discover-header">
           <div className="mn-discover-heading">
             <div>
-              <p className="mn-eyebrow">{isUniversalSearch ? "ALL SOURCES · ONE SEARCH" : "GAME DISCOVERY"}</p>
+              <p className="mn-eyebrow">{isUniversalSearch ? "ALL SOURCES Â· ONE SEARCH" : "GAME DISCOVERY"}</p>
               <h1>{isUniversalSearch ? "Universal Search" : "Discover games"}</h1>
             </div>
           </div>
@@ -962,7 +997,7 @@ export const SearchScraperView: React.FC<{
                      <Store className="w-4 h-4" />}
                   </span>
                   <span className="mn-source-tab-label">{definition.shortLabel}</span>
-                  <span className="mn-source-tab-check" aria-hidden="true">✓</span>
+                  <span className="mn-source-tab-check" aria-hidden="true">âœ“</span>
                 </button>
               ))}
             </div>
@@ -984,7 +1019,7 @@ export const SearchScraperView: React.FC<{
               <Search className="w-5 h-5 shrink-0" />
               <input
                 type="search"
-                placeholder={isUniversalSearch ? "Search games across every connected source…" : `Search ${currentSource.shortLabel} games…`}
+                placeholder={isUniversalSearch ? "Search games across every connected sourceâ€¦" : `Search ${currentSource.shortLabel} gamesâ€¦`}
                 aria-label={isUniversalSearch ? "Search all connected game sources" : `Search games in ${currentSource.label}`}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -1000,7 +1035,32 @@ export const SearchScraperView: React.FC<{
               <span>{loading ? "Searching" : "Search"}</span>
             </button>
           </form>
-
+          <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label="Filter game results by category">
+            <span className="mr-1 text-[11px] font-extrabold uppercase tracking-[0.12em] text-slate-500">Filter</span>
+            {GAME_FILTERS.map((filter) => (
+              <button
+                key={filter.id}
+                type="button"
+                onClick={() => {
+                  setActiveGameFilter(filter.id);
+                  captureProductEvent('game_filter_selected', { filter_id: filter.id });
+                }}
+                aria-pressed={activeGameFilter === filter.id}
+                className={"rounded-full border px-3 py-1.5 text-xs font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2 " + (
+                  activeGameFilter === filter.id
+                    ? 'border-emerald-600 bg-emerald-600 text-white shadow-sm'
+                    : 'border-slate-200 bg-white text-slate-600 hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800'
+                )}
+              >
+                {filter.label}
+              </button>
+            ))}
+          </div>
+          {activeGameFilter !== 'all' && (
+            <p className="mt-2 text-[11px] text-slate-500">
+              Matches use catalog genres, feature tags and game descriptions. FitGirl details are checked when needed.
+            </p>
+          )}
         </div>
       </div>
 
@@ -1016,7 +1076,7 @@ export const SearchScraperView: React.FC<{
           {loading && (
             <div className="flex flex-col items-center justify-center py-20 text-slate-500">
               <Loader2 className="w-10 h-10 text-emerald-600 animate-spin mb-4" />
-              <p className="text-sm font-semibold text-slate-600">Loading games…</p>
+              <p className="text-sm font-semibold text-slate-600">Loading gamesâ€¦</p>
             </div>
           )}
 
@@ -1074,9 +1134,38 @@ export const SearchScraperView: React.FC<{
                 </h2>
               </div>
 
+              <div className="mb-4 flex items-center justify-between gap-3">
+                <span className="text-xs font-semibold text-slate-500">
+                  {activeGameFilter === 'all'
+                    ? (games.length + " games loaded")
+                    : (filteredGames.length + " matching " + (GAME_FILTERS.find((item) => item.id === activeGameFilter)?.label || 'games') + " Â· " + games.length + " checked")}
+                </span>
+              </div>
+              {filteredGames.length === 0 && (
+                <div className="my-6 rounded-2xl border border-dashed border-slate-300 bg-white/80 px-5 py-8 text-center">
+                  <Gamepad2 className="mx-auto mb-3 h-9 w-9 text-slate-300" />
+                  <p className="text-sm font-bold text-slate-800">
+                    {filterMetadataLoading ? 'Checking game detailsâ€¦' : ("No " + (GAME_FILTERS.find((item) => item.id === activeGameFilter)?.label || 'matching') + " games in the loaded results")}
+                  </p>
+                  <p className="mt-1 text-xs text-slate-500">
+                    {hasMore ? 'Load the next batch to check more games from this source.' : 'Try another category or clear the filter.'}
+                  </p>
+                  <div className="mt-4 flex justify-center gap-2">
+                    {hasMore ? (
+                      <button type="button" onClick={handleLoadMore} disabled={loadingMore} className="mn-button-primary">
+                        {loadingMore ? 'Loadingâ€¦' : 'Load more games'}
+                      </button>
+                    ) : (
+                      <button type="button" onClick={() => setActiveGameFilter('all')} className="mn-button-primary">
+                        Clear filter
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
               {/* Cards Grid */}
               <div className={`mn-games-grid ${!isUniversalSearch && ['fitgirl', 'gog'].includes(source) ? 'mn-games-grid-provider' : ''}`} key={isUniversalSearch ? "universal" : source}>
-                {games.map((game, index) => (
+                {filteredGames.map((game, index) => (
                   <button
                     type="button"
                     key={game.id}

@@ -116,6 +116,8 @@ export async function fetchFitGirlPopular(page: number = 1): Promise<GameItem[]>
       }
 
       const text = $(el).find('.entry-content').text();
+      const features = $(el).find('a[rel~="tag"], .tags-links a, .entry-tags a, .tag-links a, .post-tags a')
+        .map((_, tag) => $(tag).text().replace(/\s+/g, ' ').trim()).get().filter(Boolean);
       let repackSizeStr = '';
       let originalSizeStr = '';
       const repackMatch = text.match(/Repack Size:\s*(?:from\s*)?([0-9.]+\s*(?:GB|MB|TB))/i);
@@ -136,6 +138,7 @@ export async function fetchFitGirlPopular(page: number = 1): Promise<GameItem[]>
         siteBadge: 'FITGIRL',
         siteUrl,
         category: 'Lossless Repack',
+        features,
         description: text.slice(0, 500) + '...',
         releaseDate: '',
         screenshots: cover ? [cover] : [],
@@ -181,6 +184,8 @@ export async function searchFitGirl(query: string, page: number = 1): Promise<Ga
       }
 
       const text = $(el).find('.entry-summary, .entry-content').text();
+      const features = $(el).find('a[rel~="tag"], .tags-links a, .entry-tags a, .tag-links a, .post-tags a')
+        .map((_, tag) => $(tag).text().replace(/\s+/g, ' ').trim()).get().filter(Boolean);
       let repackSizeStr = '';
       let originalSizeStr = '';
       const repackMatch = text.match(/Repack Size:\s*(?:from\s*)?([0-9.]+\s*(?:GB|MB|TB))/i);
@@ -201,6 +206,7 @@ export async function searchFitGirl(query: string, page: number = 1): Promise<Ga
         siteBadge: 'FITGIRL',
         siteUrl,
         category: 'Lossless Repack',
+        features,
         description: text.slice(0, 500) + '...',
         releaseDate: '',
         screenshots: cover ? [cover] : [],
@@ -240,11 +246,12 @@ export async function fetchFitGirlGameDetails(siteUrl: string): Promise<{
   originalSizeStr: string;
   cover: string;
   screenshots: string[];
+  features: string[];
 }> {
   try {
     const res = await robustGet(siteUrl, 15000);
     if (!res || !res.data) {
-      return { downloads: [], partsCount: 0, description: 'Could not load game page. Check your connection.', repackSizeStr: '', originalSizeStr: '', cover: '', screenshots: [] };
+      return { downloads: [], partsCount: 0, description: 'Could not load game page. Check your connection.', repackSizeStr: '', originalSizeStr: '', cover: '', screenshots: [], features: [] };
     }
 
     const $ = cheerio.load(res.data);
@@ -252,6 +259,11 @@ export async function fetchFitGirlGameDetails(siteUrl: string): Promise<{
 
     const cover = $('.entry-content img').first().attr('src') || '';
     const fullText = $('.entry-content').text();
+    const features = Array.from(new Set([
+      ...$('.entry-content a[rel~="tag"], .tags-links a, .entry-tags a, .tag-links a, .post-tags a')
+        .map((_, tag) => $(tag).text().replace(/\s+/g, ' ').trim()).get(),
+      ...$('meta[property="article:tag"]').map((_, tag) => $(tag).attr('content') || '').get(),
+    ].filter(Boolean))).slice(0, 24);
 
     let repackSizeStr = '';
     let originalSizeStr = '';
@@ -329,7 +341,8 @@ export async function fetchFitGirlGameDetails(siteUrl: string): Promise<{
       repackSizeStr,
       originalSizeStr,
       cover,
-      screenshots
+      screenshots,
+      features
     };
   } catch (err) {
     console.error('Error fetching FitGirl game details:', err);
@@ -340,7 +353,8 @@ export async function fetchFitGirlGameDetails(siteUrl: string): Promise<{
       repackSizeStr: '',
       originalSizeStr: '',
       cover: '',
-      screenshots: []
+      screenshots: [],
+      features: []
     };
   }
 }

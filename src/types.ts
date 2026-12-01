@@ -22,6 +22,8 @@ export interface GameItem {
   sourceAction?: "built-in-download" | "official-store";
   siteUrl: string;
   category: string;
+  genres?: string[];
+  features?: string[];
   description: string;
   releaseDate: string;
   screenshots: string[];
