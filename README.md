@@ -64,6 +64,12 @@ Runtime databases, downloads, and application state are stored in the user's app
 
 The GitHub Actions workflow builds and publishes a release when a version tag matching `v*` is pushed. Pushing ordinary commits to `main` does not publish a release.
 
+## License
+
+The original source code in this repository is licensed under the **GNU General Public License v3.0 only (GPL-3.0-only)**. See the [LICENSE](LICENSE) file for the complete license text.
+
+This license applies to the original project code authored for MN Game Downloader. Third-party dependencies, game artwork, logos, trademarks, and external catalogue content remain subject to their respective copyright owners' rights and license terms. This project license does not grant additional rights to those materials.
+
 ## Official website
 
 The official static website source lives in [`website/`](website/). The existing Vercel project should use `website` as its Root Directory so its existing public page paths remain unchanged. Website version labels and installer size are read from the latest published GitHub Release rather than hard-coded in HTML.
