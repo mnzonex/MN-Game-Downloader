@@ -8,6 +8,12 @@ const css = fs.readFileSync(path.join(root, 'src/index.css'), 'utf8');
 
 assert.match(view, /className="mn-browser-feed" ref=\{browserFeedRef\} onScroll=\{handleBrowserFeedScroll\}/,
   'The catalog feed must own scroll-direction tracking.');
+const feedIndex = view.indexOf('className="mn-browser-feed" ref={browserFeedRef}');
+const toolbarIndex = view.indexOf('ref={discoverToolbarRef}');
+const sourceIndex = view.indexOf('mn-source-switcher-sticky');
+const resultsIndex = view.indexOf('className="mn-discover-results');
+assert.ok(feedIndex >= 0 && toolbarIndex > feedIndex && sourceIndex > toolbarIndex && resultsIndex > sourceIndex,
+  'The toolbar and sticky source selector must scroll with the same feed as the game results.');
 assert.match(view, /ref=\{discoverToolbarRef\}[\s\S]*?mn-browser-toolbar\$\{isDiscoverToolbarHidden/,
   'The Discover heading, search, and category filters must be inside the collapsible toolbar.');
 assert.match(view, /inert=\{isDiscoverToolbarHidden\}/,
@@ -21,11 +27,13 @@ assert.match(view, /if \(currentTop <= 10\)[\s\S]*?setIsDiscoverToolbarHidden\(f
 assert.match(view, /browserFeedRef\.current\?\.scrollTo\(\{ top: 0, behavior: 'auto' \}\)/,
   'Switching providers returns the user to the top with the Discover controls visible.');
 
-assert.match(css, /\.mn-browser-toolbar\s*\{[^}]*position:\s*sticky;[^}]*top:\s*0;/,
+const toolbarRules = [...css.matchAll(/\.mn-browser-toolbar\s*\{([^}]+)\}/g)].map((match) => match[1]);
+assert.ok(toolbarRules.some((rule) => /position:\s*sticky/.test(rule) && /top:\s*0/.test(rule)),
   'The Discover toolbar must participate in sticky-header positioning.');
 assert.match(css, /\.mn-browser-toolbar\.is-hidden\s*\{[^}]*transform:\s*translateY\(calc\(-100% - 1px\)\)/,
   'The Discover toolbar must slide fully out of view when hidden.');
-assert.match(css, /\.mn-source-switcher-sticky\s*\{[^}]*position:\s*sticky;/,
+const sourceStickyRules = [...css.matchAll(/\.mn-source-switcher-sticky\s*\{([^}]+)\}/g)].map((match) => match[1]);
+assert.ok(sourceStickyRules.some((rule) => /position:\s*sticky/.test(rule)),
   'Provider tabs must remain sticky while scrolling.');
 assert.match(css, /\.mn-source-switcher-sticky\.is-compact \.mn-source-switcher-heading\s*\{\s*display:\s*none;/,
   'The sticky row must compact to the source tabs alone when the Discover toolbar is hidden.');

@@ -1067,31 +1067,31 @@ export const SearchScraperView: React.FC<{
             style={{ top: isDiscoverToolbarHidden ? 0 : discoverToolbarHeight }}
           >
             <div className="mn-source-switcher">
-                        <div className="mn-source-switcher-heading">
-                          <span>Browse by source</span>
-                          <span className="mn-source-switcher-group">{currentSource.group === "official" ? "Official stores" : "Community catalogs"}</span>
-                        </div>
-                        <div className="mn-source-tabs" role="group" aria-label="Choose game catalog">
-                          {GAME_SOURCES.map((definition) => (
-                            <button
-                              key={definition.id}
-                              type="button"
-                              className={`mn-source-tab ${source === definition.id ? "active" : ""}`}
-                              onClick={() => handleSwitchSource(definition.id)}
-                              aria-pressed={source === definition.id}
-                            >
-                              <span className={`mn-source-tab-icon ${source === definition.id ? sourceTone[definition.badgeColor] : ""}`}>
-                                {definition.id === "fitgirl" ? <Package className="w-4 h-4" /> :
-                                 definition.id === "erolabs" ? <Download className="w-4 h-4" /> :
-                                 definition.id === "epic" ? <Gift className="w-4 h-4" /> :
-                                 <Store className="w-4 h-4" />}
-                              </span>
-                              <span className="mn-source-tab-label">{definition.shortLabel}</span>
-                              <span className="mn-source-tab-check" aria-hidden="true">✓</span>
-                            </button>
-                          ))}
-                        </div>
-                      </div>
+              <div className="mn-source-switcher-heading">
+                <span>Browse by source</span>
+                <span className="mn-source-switcher-group">{currentSource.group === "official" ? "Official stores" : "Community catalogs"}</span>
+              </div>
+              <div className="mn-source-tabs" role="group" aria-label="Choose game catalog">
+                {GAME_SOURCES.map((definition) => (
+                  <button
+                    key={definition.id}
+                    type="button"
+                    className={`mn-source-tab ${source === definition.id ? "active" : ""}`}
+                    onClick={() => handleSwitchSource(definition.id)}
+                    aria-pressed={source === definition.id}
+                  >
+                    <span className={`mn-source-tab-icon ${source === definition.id ? sourceTone[definition.badgeColor] : ""}`}>
+                      {definition.id === "fitgirl" ? <Package className="w-4 h-4" /> :
+                       definition.id === "erolabs" ? <Download className="w-4 h-4" /> :
+                       definition.id === "epic" ? <Gift className="w-4 h-4" /> :
+                       <Store className="w-4 h-4" />}
+                    </span>
+                    <span className="mn-source-tab-label">{definition.shortLabel}</span>
+                    <span className="mn-source-tab-check" aria-hidden="true">✓</span>
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         )}
         <div className="mn-discover-results max-w-7xl mx-auto">
