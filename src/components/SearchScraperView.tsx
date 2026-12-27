@@ -1071,6 +1071,7 @@ export const SearchScraperView: React.FC<{
             </p>
           )}
         </div>
+      </div>
         {!isUniversalSearch && (
           <div
             className={`mn-source-switcher-sticky${isDiscoverToolbarHidden ? ' is-compact' : ''}`}
