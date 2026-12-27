@@ -17,5 +17,8 @@ Version labels and installer size are populated from that response. Download but
 
 Keep release versions out of website HTML; publish app updates using the existing GitHub Actions release workflow.
 
+## About page
+The developer and project introduction page is available at `/about.html`.
+
 ## SEO
 Original page filenames and public URL paths are retained. Canonical metadata, `robots.txt`, and `sitemap.xml` are included.
