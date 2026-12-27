@@ -84,6 +84,12 @@ export const SearchScraperView: React.FC<{
   const [repairing, setRepairing] = useState(false);
   const [repairSelection, setRepairSelection] = useState<{ magnet: string; folder: string; title: string; cover?: string } | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [isDiscoverToolbarHidden, setIsDiscoverToolbarHidden] = useState(false);
+  const [discoverToolbarHeight, setDiscoverToolbarHeight] = useState(0);
+  const browserFeedRef = useRef<HTMLDivElement>(null);
+  const discoverToolbarRef = useRef<HTMLDivElement>(null);
+  const lastBrowserScrollTopRef = useRef(0);
+  const scrollDirectionDistanceRef = useRef(0);
   const [selectedGameFilters, setSelectedGameFilters] = useState<GameFilterId[]>([]);
   const [selectedGame, setSelectedGame] = useState<GameItem | null>(null);
   const [fetchingDetails, setFetchingDetails] = useState(false);
@@ -118,6 +124,45 @@ export const SearchScraperView: React.FC<{
   const universalRequestIdRef = useRef(0);
   const universalControllerRef = useRef<AbortController | null>(null);
   const currentSource = getSource(source);
+
+  useEffect(() => {
+    const toolbar = discoverToolbarRef.current;
+    if (!toolbar) return;
+
+    const measureToolbar = () => {
+      const nextHeight = Math.ceil(toolbar.getBoundingClientRect().height);
+      setDiscoverToolbarHeight((current) => current === nextHeight ? current : nextHeight);
+    };
+
+    measureToolbar();
+    if (typeof ResizeObserver === 'undefined') return;
+    const observer = new ResizeObserver(measureToolbar);
+    observer.observe(toolbar);
+    return () => observer.disconnect();
+  }, [active, isUniversalSearch, selectedGame?.id]);
+
+  const handleBrowserFeedScroll = (event: React.UIEvent<HTMLDivElement>) => {
+    const currentTop = event.currentTarget.scrollTop;
+    const delta = currentTop - lastBrowserScrollTopRef.current;
+
+    if (currentTop <= 10) {
+      scrollDirectionDistanceRef.current = 0;
+      setIsDiscoverToolbarHidden(false);
+    } else if (delta !== 0) {
+      const accumulatedDelta = delta > 0
+        ? Math.max(0, scrollDirectionDistanceRef.current) + delta
+        : Math.min(0, scrollDirectionDistanceRef.current) + delta;
+      scrollDirectionDistanceRef.current = accumulatedDelta;
+
+      if (accumulatedDelta >= 12) {
+        setIsDiscoverToolbarHidden(true);
+      } else if (accumulatedDelta <= -12) {
+        setIsDiscoverToolbarHidden(false);
+      }
+    }
+
+    lastBrowserScrollTopRef.current = currentTop;
+  };
   const sourceLabel = isUniversalSearch ? "all sources" : currentSource.label;
   const activeFeed = isUniversalSearch ? universalFeed : feeds[source];
   const { games, bufferedGames, loading, loadingMore, page, hasMore, error } = activeFeed;
@@ -135,6 +180,10 @@ export const SearchScraperView: React.FC<{
     if (newSource === source) return;
     captureProductEvent('game_source_viewed', { source_id: newSource });
     setSource(newSource);
+    browserFeedRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+    lastBrowserScrollTopRef.current = 0;
+    scrollDirectionDistanceRef.current = 0;
+    setIsDiscoverToolbarHidden(false);
     setSearchQuery('');
     setSelectedGame(null);
     const feed = feeds[newSource];
@@ -939,8 +988,13 @@ export const SearchScraperView: React.FC<{
   return (
     <div className="mn-browser-layout">
       <div className="mn-browser-main">
-      {/* Search Bar */}
-      <div className="mn-browser-toolbar">
+      {/* Scroll-aware discovery header and sticky source selector. */}
+      <div className="mn-browser-feed" ref={browserFeedRef} onScroll={handleBrowserFeedScroll}>
+        <div
+          ref={discoverToolbarRef}
+          className={`mn-browser-toolbar${isDiscoverToolbarHidden ? ' is-hidden' : ''}`}
+          inert={isDiscoverToolbarHidden}
+        >
         <div className="mn-discover-header">
           <div className="mn-discover-heading">
             <div>
@@ -948,33 +1002,6 @@ export const SearchScraperView: React.FC<{
               <h1>{isUniversalSearch ? "Universal Search" : "Discover games"}</h1>
             </div>
           </div>
-
-          {!isUniversalSearch && <div className="mn-source-switcher">
-            <div className="mn-source-switcher-heading">
-              <span>Browse by source</span>
-              <span className="mn-source-switcher-group">{currentSource.group === "official" ? "Official stores" : "Community catalogs"}</span>
-            </div>
-            <div className="mn-source-tabs" role="group" aria-label="Choose game catalog">
-              {GAME_SOURCES.map((definition) => (
-                <button
-                  key={definition.id}
-                  type="button"
-                  className={`mn-source-tab ${source === definition.id ? "active" : ""}`}
-                  onClick={() => handleSwitchSource(definition.id)}
-                  aria-pressed={source === definition.id}
-                >
-                  <span className={`mn-source-tab-icon ${source === definition.id ? sourceTone[definition.badgeColor] : ""}`}>
-                    {definition.id === "fitgirl" ? <Package className="w-4 h-4" /> :
-                     definition.id === "erolabs" ? <Download className="w-4 h-4" /> :
-                     definition.id === "epic" ? <Gift className="w-4 h-4" /> :
-                     <Store className="w-4 h-4" />}
-                  </span>
-                  <span className="mn-source-tab-label">{definition.shortLabel}</span>
-                  <span className="mn-source-tab-check" aria-hidden="true">✓</span>
-                </button>
-              ))}
-            </div>
-          </div>}
 
           {isUniversalSearch && (
             <div className="mn-universal-sources" aria-label="Sources searched">
@@ -1044,10 +1071,39 @@ export const SearchScraperView: React.FC<{
             </p>
           )}
         </div>
-      </div>
-
-      {/* Grid Feed */}
-      <div className="mn-browser-feed">
+        {!isUniversalSearch && (
+          <div
+            className={`mn-source-switcher-sticky${isDiscoverToolbarHidden ? ' is-compact' : ''}`}
+            style={{ top: isDiscoverToolbarHidden ? 0 : discoverToolbarHeight }}
+          >
+            <div className="mn-source-switcher">
+              <div className="mn-source-switcher-heading">
+                <span>Browse by source</span>
+                <span className="mn-source-switcher-group">{currentSource.group === "official" ? "Official stores" : "Community catalogs"}</span>
+              </div>
+              <div className="mn-source-tabs" role="group" aria-label="Choose game catalog">
+                {GAME_SOURCES.map((definition) => (
+                  <button
+                    key={definition.id}
+                    type="button"
+                    className={`mn-source-tab ${source === definition.id ? "active" : ""}`}
+                    onClick={() => handleSwitchSource(definition.id)}
+                    aria-pressed={source === definition.id}
+                  >
+                    <span className={`mn-source-tab-icon ${source === definition.id ? sourceTone[definition.badgeColor] : ""}`}>
+                      {definition.id === "fitgirl" ? <Package className="w-4 h-4" /> :
+                       definition.id === "erolabs" ? <Download className="w-4 h-4" /> :
+                       definition.id === "epic" ? <Gift className="w-4 h-4" /> :
+                       <Store className="w-4 h-4" />}
+                    </span>
+                    <span className="mn-source-tab-label">{definition.shortLabel}</span>
+                    <span className="mn-source-tab-check" aria-hidden="true">✓</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
         <div className="mn-discover-results max-w-7xl mx-auto">
           {isUniversalSearch && universalUnavailableSources.length > 0 && universalFeed.loaded && !loading && (
             <div className="mn-universal-partial-notice" role="status">

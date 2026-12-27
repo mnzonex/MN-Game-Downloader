@@ -2301,3 +2301,82 @@ html[data-theme="dark"] .mn-repair-modal .text-emerald-700,
 html[data-theme="dark"] .mn-repair-modal .text-emerald-600 { color:#6ee7b7; }
 html[data-theme="dark"] .mn-repair-modal .text-amber-900,
 html[data-theme="dark"] .mn-repair-modal .text-amber-800 { color:#fde68a; }
+
+/* Scroll-aware discovery header: keep provider tabs pinned while freeing card space. */
+.mn-browser-feed {
+  padding: 0 clamp(16px, 2vw, 30px) 42px;
+  scroll-behavior: auto;
+}
+.mn-browser-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  margin: 0 calc(-1 * clamp(16px, 2vw, 30px));
+  padding: 22px clamp(16px, 2vw, 30px) 17px;
+  border-bottom: 1px solid var(--mn-border);
+  background: var(--mn-panel);
+  transform: translateY(0);
+  transition: transform 190ms cubic-bezier(.2,.8,.2,1);
+  will-change: transform;
+}
+.mn-browser-toolbar.is-hidden {
+  transform: translateY(calc(-100% - 1px));
+  pointer-events: none;
+}
+.mn-source-switcher-sticky {
+  position: sticky;
+  z-index: 40;
+  margin: 0 calc(-1 * clamp(16px, 2vw, 30px)) 18px;
+  padding: 8px clamp(16px, 2vw, 30px) 10px;
+  border-bottom: 1px solid var(--mn-border);
+  background: color-mix(in srgb, var(--mn-panel) 94%, transparent);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  transition: top 190ms cubic-bezier(.2,.8,.2,1), padding 190ms ease, background 160ms ease;
+}
+.mn-source-switcher-sticky .mn-source-switcher {
+  margin: 0;
+}
+.mn-source-switcher-sticky.is-compact {
+  padding-top: 6px;
+  padding-bottom: 7px;
+  box-shadow: 0 5px 16px rgb(15 23 42 / 5%);
+}
+.mn-source-switcher-sticky.is-compact .mn-source-switcher-heading {
+  display: none;
+}
+.mn-source-switcher-sticky .mn-source-tabs {
+  background: var(--mn-surface);
+}
+.mn-discover-results {
+  padding-top: 1px;
+}
+@media (max-width: 820px) {
+  .mn-browser-toolbar {
+    padding-top: 15px;
+    padding-bottom: 14px;
+  }
+  .mn-source-switcher-sticky {
+    padding-top: 7px;
+    padding-bottom: 8px;
+  }
+}
+@media (max-width: 560px) {
+  .mn-browser-feed {
+    padding-bottom: 28px;
+  }
+  .mn-browser-toolbar,
+  .mn-source-switcher-sticky {
+    margin-right: -16px;
+    margin-left: -16px;
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mn-browser-toolbar,
+  .mn-source-switcher-sticky {
+    transition: none;
+    will-change: auto;
+  }
+}
