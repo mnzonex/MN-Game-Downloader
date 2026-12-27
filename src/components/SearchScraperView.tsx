@@ -538,8 +538,8 @@ export const SearchScraperView: React.FC<{
       toast.error('No download link available for this option.');
       return;
     }
-    // FitGirl uses magnet links â†’ show pre-download inspect modal (seeder check + file list)
-    // EroLabs uses HTTP direct links â†’ skip inspect, go straight to schedule modal
+    // FitGirl uses magnet links → show pre-download inspect modal (seeder check + file list)
+    // EroLabs uses HTTP direct links → skip inspect, go straight to schedule modal
     if (selectedGame?.sourceAction === 'official-store' || ['GOG', 'STEAM', 'EPIC'].includes(selectedGame?.siteBadge || '')) {
       toast.info('This title is installed through its official store. Use the Open Store action on its details page.');
       return;
@@ -562,7 +562,7 @@ export const SearchScraperView: React.FC<{
     setIsAdding(idx);
     try {
       await addTorrent(rawUrl, selectedGame.title, selectedGame.cover || currentDetails?.cover, selectedGame.sourceId || source);
-      toast.success('Download started! ðŸš€');
+      toast.success('Download started! 🚀');
       if (onSwitchToDownloads) {
         onSwitchToDownloads();
       }
@@ -588,7 +588,7 @@ export const SearchScraperView: React.FC<{
     setIsAdding(idx);
     try {
       await addTorrent(rawUrl, selectedGame.title, selectedGame.cover || currentDetails?.cover, selectedGame.sourceId || source);
-      toast.success('Download started! ðŸš€');
+      toast.success('Download started! 🚀');
       if (onSwitchToDownloads) {
         onSwitchToDownloads();
       }
@@ -608,7 +608,7 @@ export const SearchScraperView: React.FC<{
       await scheduleTorrent(rawUrl, selectedGame.title, scheduledAtMs, selectedGame.cover || currentDetails?.cover, selectedGame.sourceId || source);
       const timeStr = new Date(scheduledAtMs).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true });
       const dateStr = new Date(scheduledAtMs).toLocaleDateString([], { month: 'short', day: 'numeric' });
-      toast.success(`Download scheduled for ${dateStr} at ${timeStr}! â°`, {
+      toast.success(`Download scheduled for ${dateStr} at ${timeStr}! ⏰`, {
         description: `Added "${selectedGame.title}" to Downloads in Scheduled status.`,
       });
       if (onSwitchToDownloads) {
@@ -621,7 +621,7 @@ export const SearchScraperView: React.FC<{
 
   const currentDetails = selectedGame ? detailsLoaded[selectedGame.id] : null;
 
-  // â”€â”€â”€ GAME DETAIL PAGE â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ─── GAME DETAIL PAGE ────────────────────────────────────────────────────────
   if (selectedGame) {
     const selectedSourceId: SourceId = selectedGame.sourceId ||
       (selectedGame.siteBadge === "EROLABS" ? "erolabs" : selectedGame.siteBadge === "GOG" ? "gog" : selectedGame.siteBadge === "STEAM" ? "steam" : selectedGame.siteBadge === "EPIC" ? "epic" : "fitgirl");
@@ -729,7 +729,7 @@ export const SearchScraperView: React.FC<{
                   <div className="rounded-xl p-4 text-xs space-y-2" style={{background:"var(--mn-accent-soft)",border:"1px solid var(--mn-accent-border)",color:"var(--mn-text)"}}>
                     <div className="flex items-center gap-2 font-bold">
                       <ShieldCheck className="w-4 h-4" style={{color:"var(--mn-accent-strong)"}}/>
-                      {selectedSourceId === "epic" ? offerStatus === "upcoming" ? "Upcoming free offer" : "Free giveaway â€” claim before it ends" : selectedSourceId === "steam" ? "Free-to-play on Steam" : "Official GOG listing"}
+                      {selectedSourceId === "epic" ? offerStatus === "upcoming" ? "Upcoming free offer" : "Free giveaway — claim before it ends" : selectedSourceId === "steam" ? "Free-to-play on Steam" : "Official GOG listing"}
                     </div>
                     {selectedSourceId === "epic" && (
                       <div className="space-y-1">
@@ -783,12 +783,12 @@ export const SearchScraperView: React.FC<{
                     </div>
                   ) : selectedGame.siteBadge === 'EROLABS' ? (
                     <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-xs space-y-1">
-                      <p className="font-bold">âš ï¸ No direct download files available for this game.</p>
+                      <p className="font-bold">⚠️ No direct download files available for this game.</p>
                       <p className="text-amber-700">This is a paid web-store game on EroLabs (requires coins). You can click the <strong>EroLabs Page</strong> link above to open it in your browser.</p>
                     </div>
                   ) : (
                     <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 text-xs font-semibold">
-                      âš ï¸ No download links found for this game. Try opening the FitGirl page directly.
+                      ⚠️ No download links found for this game. Try opening the FitGirl page directly.
                     </div>
                   )
                 )}
@@ -809,7 +809,7 @@ export const SearchScraperView: React.FC<{
                             </span>
                             {selectedGame.siteBadge === 'EROLABS' ? (
                               <span className="bg-blue-100 text-blue-800 text-xs font-bold px-2.5 py-0.5 rounded border border-blue-200 flex items-center gap-1">
-                                ðŸªŸ Windows
+                                🪟 Windows
                               </span>
                             ) : (
                               <span className="bg-emerald-100 text-emerald-800 text-xs font-bold px-2.5 py-0.5 rounded border border-emerald-200">
@@ -823,7 +823,7 @@ export const SearchScraperView: React.FC<{
                           {(Array.isArray(opt.url) ? opt.url[0] : opt.url)?.startsWith('magnet:') && <button disabled={repairing || isAdding !== null} onClick={() => handleRepair(opt)}
                             title="Select the original repack folder or its parent. Must match this exact game version."
                             className="px-4 py-3 text-sm font-bold border border-emerald-300 rounded-xl text-emerald-800 disabled:opacity-50">
-                            {repairing ? 'Finding game filesâ€¦' : 'Repair files'}
+                            {repairing ? 'Finding game files…' : 'Repair files'}
                           </button>}
                           <button
                             onClick={() => handleOpenDownloadModal(opt, idx)}
@@ -909,7 +909,7 @@ export const SearchScraperView: React.FC<{
           </div>
         )}
 
-        {/* Modal: Pre-download inspect â€” seeder check + file list (FitGirl magnet only) */}
+        {/* Modal: Pre-download inspect — seeder check + file list (FitGirl magnet only) */}
         {repairSelection && <RepairModal {...repairSelection} onClose={() => setRepairSelection(null)} onStarted={() => { setRepairSelection(null); toast.success('Repair started'); onSwitchToDownloads?.(); }} />}
         <PreDownloadInspectModal
           isOpen={!!pendingInspectOption}
@@ -935,7 +935,7 @@ export const SearchScraperView: React.FC<{
     );
   }
 
-  // â”€â”€â”€ STORE FEED / GRID VIEW â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ─── STORE FEED / GRID VIEW ─────────────────────────────────────────────────
   return (
     <div className="mn-browser-layout">
       <div className="mn-browser-main">
@@ -944,7 +944,7 @@ export const SearchScraperView: React.FC<{
         <div className="mn-discover-header">
           <div className="mn-discover-heading">
             <div>
-              <p className="mn-eyebrow">{isUniversalSearch ? "ALL SOURCES Â· ONE SEARCH" : "GAME DISCOVERY"}</p>
+              <p className="mn-eyebrow">{isUniversalSearch ? "ALL SOURCES · ONE SEARCH" : "GAME DISCOVERY"}</p>
               <h1>{isUniversalSearch ? "Universal Search" : "Discover games"}</h1>
             </div>
           </div>
@@ -970,7 +970,7 @@ export const SearchScraperView: React.FC<{
                      <Store className="w-4 h-4" />}
                   </span>
                   <span className="mn-source-tab-label">{definition.shortLabel}</span>
-                  <span className="mn-source-tab-check" aria-hidden="true">âœ“</span>
+                  <span className="mn-source-tab-check" aria-hidden="true">✓</span>
                 </button>
               ))}
             </div>
@@ -992,7 +992,7 @@ export const SearchScraperView: React.FC<{
               <Search className="w-5 h-5 shrink-0" />
               <input
                 type="search"
-                placeholder={isUniversalSearch ? "Search games across every connected sourceâ€¦" : `Search ${currentSource.shortLabel} gamesâ€¦`}
+                placeholder={isUniversalSearch ? "Search games across every connected source…" : `Search ${currentSource.shortLabel} games…`}
                 aria-label={isUniversalSearch ? "Search all connected game sources" : `Search games in ${currentSource.label}`}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
@@ -1058,7 +1058,7 @@ export const SearchScraperView: React.FC<{
           {loading && (
             <div className="flex flex-col items-center justify-center py-20 text-slate-500">
               <Loader2 className="w-10 h-10 text-emerald-600 animate-spin mb-4" />
-              <p className="text-sm font-semibold text-slate-600">Loading gamesâ€¦</p>
+              <p className="text-sm font-semibold text-slate-600">Loading games…</p>
             </div>
           )}
 
@@ -1133,7 +1133,7 @@ export const SearchScraperView: React.FC<{
                   <div className="mt-4 flex justify-center gap-2">
                     {hasMore ? (
                       <button type="button" onClick={handleLoadMore} disabled={loadingMore} className="mn-button-primary">
-                        {loadingMore ? 'Loadingâ€¦' : 'Load more games'}
+                        {loadingMore ? 'Loading…' : 'Load more games'}
                       </button>
                     ) : (
                       <button type="button" onClick={() => {
