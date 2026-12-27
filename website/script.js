@@ -1,0 +1,333 @@
+/**
+ * MN Game Downloader - Website JavaScript
+ * ========================================
+ * Handles: Mobile navbar, Download modal, Scroll animations, Smooth scroll
+ * Author: H M MADHUSHA NIMSARA
+ */
+
+/* ============================================
+   1. MOBILE NAVIGATION TOGGLE
+   ============================================ */
+
+const hamburger = document.getElementById('hamburger');
+const navLinks = document.getElementById('navLinks');
+
+if (hamburger && navLinks) {
+    hamburger.addEventListener('click', () => {
+        hamburger.classList.toggle('active');
+        navLinks.classList.toggle('active');
+    });
+
+    // Close menu when a link is clicked
+    navLinks.querySelectorAll('a').forEach(link => {
+        link.addEventListener('click', () => {
+            hamburger.classList.remove('active');
+            navLinks.classList.remove('active');
+        });
+    });
+
+    // Close menu when clicking outside
+    document.addEventListener('click', (e) => {
+        if (!hamburger.contains(e.target) && !navLinks.contains(e.target)) {
+            hamburger.classList.remove('active');
+            navLinks.classList.remove('active');
+        }
+    });
+}
+
+
+/* ============================================
+   2. NAVBAR SCROLL EFFECT
+   ============================================ */
+
+const navbar = document.querySelector('.navbar');
+
+if (navbar) {
+    window.addEventListener('scroll', () => {
+        if (window.scrollY > 50) {
+            navbar.classList.add('scrolled');
+        } else {
+            navbar.classList.remove('scrolled');
+        }
+    });
+}
+
+
+/* ============================================
+   3. DOWNLOAD MODAL POPUP & AUTO DOWNLOAD
+   ============================================ */
+
+const downloadModal = document.getElementById('downloadModal');
+
+/**
+ * Shows the download success modal AND triggers direct .exe download
+ */
+function showDownloadModal() {
+    if (downloadModal) {
+        // 1. Modal Popup එක පෙන්වීම
+        downloadModal.classList.add('active');
+        document.body.style.overflow = 'hidden';
+
+        // 2. Direct GitHub Release link එකෙන් File එක Auto Download කිරීම
+        const downloadUrl = "https://github.com/mnzonex/MN-Game-Downloader/releases/latest/download/MN-Game-Downloader-Setup.exe";
+        
+        const link = document.createElement('a');
+        link.href = downloadUrl;
+        link.setAttribute('download', '');
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+    }
+}
+
+/**
+ * Closes the download success modal
+ */
+function closeDownloadModal() {
+    if (downloadModal) {
+        downloadModal.classList.remove('active');
+        document.body.style.overflow = '';
+    }
+}
+
+// Close modal when clicking the overlay background
+if (downloadModal) {
+    downloadModal.addEventListener('click', (e) => {
+        if (e.target === downloadModal) {
+            closeDownloadModal();
+        }
+    });
+}
+
+// Close modal with Escape key
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        closeDownloadModal();
+    }
+});
+
+
+/* ============================================
+   4. SCROLL REVEAL ANIMATIONS
+   ============================================ */
+
+/**
+ * Intersection Observer for scroll-triggered animations
+ * Elements with class 'reveal' will animate in when they enter viewport
+ */
+const revealElements = document.querySelectorAll('.reveal');
+
+if (revealElements.length > 0) {
+    const revealObserver = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                entry.target.classList.add('revealed');
+                // Optional: stop observing after reveal for performance
+                revealObserver.unobserve(entry.target);
+            }
+        });
+    }, {
+        threshold: 0.1,
+        rootMargin: '0px 0px -50px 0px'
+    });
+
+    revealElements.forEach(el => revealObserver.observe(el));
+}
+
+
+/* ============================================
+   5. SMOOTH SCROLL FOR ANCHOR LINKS
+   ============================================ */
+
+document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+    anchor.addEventListener('click', function (e) {
+        const targetId = this.getAttribute('href');
+        if (targetId === '#') return;
+
+        const targetElement = document.querySelector(targetId);
+        if (targetElement) {
+            e.preventDefault();
+            const navbarHeight = navbar ? navbar.offsetHeight : 0;
+            const targetPosition = targetElement.getBoundingClientRect().top + window.pageYOffset - navbarHeight - 20;
+
+            window.scrollTo({
+                top: targetPosition,
+                behavior: 'smooth'
+            });
+        }
+    });
+});
+
+
+/* ============================================
+   6. CONTACT FORM HANDLER
+   ============================================ */
+
+const contactForm = document.getElementById('contactForm');
+
+if (contactForm) {
+    contactForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+
+        // Get form data
+        const formData = new FormData(this);
+        const name = formData.get('name');
+        const email = formData.get('email');
+        const subject = formData.get('subject');
+        const message = formData.get('message');
+
+        // Construct WhatsApp message
+        const whatsappMessage = encodeURIComponent(
+            `*New Contact Form Message*\n\n` +
+            `*Name:* ${name}\n` +
+            `*Email:* ${email}\n` +
+            `*Subject:* ${subject}\n` +
+            `*Message:* ${message}`
+        );
+
+        // Redirect to WhatsApp with pre-filled message
+        window.open(`https://wa.me/94776941748?text=${whatsappMessage}`, '_blank');
+
+        // Show success feedback
+        const submitBtn = this.querySelector('button[type="submit"]');
+        const originalText = submitBtn.textContent;
+        submitBtn.textContent = '✅ Message Sent!';
+        submitBtn.style.backgroundColor = '#059669';
+
+        setTimeout(() => {
+            submitBtn.textContent = originalText;
+            submitBtn.style.backgroundColor = '';
+            this.reset();
+        }, 3000);
+    });
+}
+
+
+/* ============================================
+   7. COUNTER ANIMATION FOR STATS
+   ============================================ */
+
+/**
+ * Animates stat numbers counting up when they enter the viewport
+ */
+const statNumbers = document.querySelectorAll('.stat-number');
+
+if (statNumbers.length > 0) {
+    const statsObserver = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+            if (entry.isIntersecting) {
+                const el = entry.target;
+                const text = el.textContent;
+
+                // Extract number and suffix (e.g., "10K+" -> 10, "K+")
+                const match = text.match(/^([\d.]+)(.*)$/);
+                if (match) {
+                    const targetNum = parseFloat(match[1]);
+                    const suffix = match[2];
+                    let current = 0;
+                    const increment = targetNum / 50;
+                    const duration = 1500;
+                    const stepTime = duration / 50;
+
+                    const counter = setInterval(() => {
+                        current += increment;
+                        if (current >= targetNum) {
+                            current = targetNum;
+                            clearInterval(counter);
+                        }
+
+                        // Format: keep decimal if original had it
+                        if (targetNum % 1 !== 0) {
+                            el.textContent = current.toFixed(1) + suffix;
+                        } else {
+                            el.textContent = Math.floor(current) + suffix;
+                        }
+                    }, stepTime);
+                }
+
+                statsObserver.unobserve(el);
+            }
+        });
+    }, { threshold: 0.5 });
+
+    statNumbers.forEach(el => statsObserver.observe(el));
+}
+
+
+/* ============================================
+   8. LOADING STATE
+   ============================================ */
+
+// Add a subtle page load animation
+window.addEventListener('load', () => {
+    document.body.classList.add('loaded');
+});
+
+/* =========================================
+   Donation Page - Copy Binance ID
+========================================= */
+function copyBinanceId() {
+    const copyInput = document.getElementById('binanceId');
+    const copyBtn = document.getElementById('copyBtn');
+    
+    if (copyInput && copyBtn) {
+        copyInput.select();
+        copyInput.setSelectionRange(0, 99999); /* For mobile devices */
+        
+        navigator.clipboard.writeText(copyInput.value).then(() => {
+            const originalText = copyBtn.innerText;
+            copyBtn.innerText = '✓ Copied!';
+            copyBtn.classList.add('success');
+            
+            setTimeout(() => {
+                copyBtn.innerText = originalText;
+                copyBtn.classList.remove('success');
+            }, 2000);
+        }).catch(err => {
+            console.error('Failed to copy text: ', err);
+        });
+    }
+}
+
+
+/* ============================================
+   9. LATEST RELEASE DETAILS
+   ============================================ */
+
+// Read the latest stable app release instead of keeping a version in website HTML.
+// The download buttons continue using GitHub's stable /releases/latest/download URL.
+async function loadLatestReleaseDetails() {
+    const versionElements = document.querySelectorAll('[data-latest-version]');
+    const sizeElements = document.querySelectorAll('[data-installer-size]');
+    if (!versionElements.length && !sizeElements.length) return;
+
+    try {
+        const response = await fetch(
+            'https://api.github.com/repos/mnzonex/MN-Game-Downloader/releases/latest',
+            { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' }
+        );
+        if (!response.ok) throw new Error(`GitHub Releases API returned ${response.status}`);
+
+        const release = await response.json();
+        const version = release.tag_name || release.name || 'Latest release';
+        versionElements.forEach((element) => { element.textContent = version; });
+
+        const installer = Array.isArray(release.assets)
+            ? release.assets.find((asset) => asset.name === 'MN-Game-Downloader-Setup.exe')
+            : null;
+
+        if (installer && Number.isFinite(installer.size)) {
+            const sizeMb = Math.max(1, Math.round(installer.size / (1024 * 1024)));
+            sizeElements.forEach((element) => { element.textContent = `${sizeMb} MB`; });
+        } else {
+            sizeElements.forEach((element) => { element.textContent = 'See latest release'; });
+        }
+    } catch (error) {
+        // Do not display an outdated hard-coded version if the API is temporarily unavailable.
+        versionElements.forEach((element) => { element.textContent = 'Latest release'; });
+        sizeElements.forEach((element) => { element.textContent = 'See GitHub Releases'; });
+        console.warn('[MN Game Downloader] Could not load latest release details:', error);
+    }
+}
+
+loadLatestReleaseDetails();
