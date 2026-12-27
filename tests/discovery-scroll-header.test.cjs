@@ -16,7 +16,7 @@ assert.ok(feedIndex >= 0 && toolbarIndex > feedIndex && sourceIndex > toolbarInd
   'The toolbar and sticky source selector must scroll with the same feed as the game results.');
 assert.match(view, /ref=\{discoverToolbarRef\}[\s\S]*?mn-browser-toolbar\$\{isDiscoverToolbarHidden/,
   'The Discover heading, search, and category filters must be inside the collapsible toolbar.');
-assert.match(view, /\{selectedGameFilters\.length > 0 && \([\s\S]*?\n        <\/div>\n        <\/div>\n        \{!isUniversalSearch && \(/,
+assert.match(view, /\{selectedGameFilters\.length > 0 && \([\s\S]*?\)\}\s*<\/div>\s*<\/div>\s*\{!isUniversalSearch && \(/,
   'Both the Discover content and its toolbar wrapper must close before the sticky source bar.');
 assert.match(view, /inert=\{isDiscoverToolbarHidden\}/,
   'Hidden search and category controls must not remain keyboard-focusable.');
