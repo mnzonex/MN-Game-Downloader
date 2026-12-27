@@ -42,7 +42,7 @@ export default function App() {
     try { localStorage.setItem('mn_performance_mode', performanceMode); } catch {}
   }, [performanceMode]);
   
-  // Theme state â€” default Light. Persisted in localStorage.
+  // Theme state — default Light. Persisted in localStorage.
   const [isDarkMode, setIsDarkMode] = useState<boolean>(() => {
     try { return localStorage.getItem('mn_theme') === 'dark'; } catch { return false; }
   });
@@ -177,7 +177,7 @@ export default function App() {
             <Download className="w-12 h-12 text-emerald-600" />
           </div>
           <h1 className="text-3xl font-black text-slate-900 tracking-tight mb-2">MN GAME DOWNLOADER</h1>
-          <p className="text-emerald-700 font-mono text-sm font-bold mb-12">GAME AGGREGATOR â€¢ ZONEX</p>
+          <p className="text-emerald-700 font-mono text-sm font-bold mb-12">GAME AGGREGATOR • ZONEX</p>
           
           <div className="w-64 h-2 bg-slate-100 rounded-full overflow-hidden border border-slate-200">
             <div className="h-full bg-emerald-600 rounded-full animate-[progress_2s_ease-in-out_infinite]" style={{ width: '60%' }}></div>
