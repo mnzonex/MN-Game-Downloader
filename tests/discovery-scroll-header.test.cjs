@@ -22,8 +22,12 @@ assert.match(view, /mn-source-switcher-sticky\$\{isDiscoverToolbarHidden/,
   'The source tabs must remain in a separate sticky row.');
 assert.match(view, /top: isDiscoverToolbarHidden \? 0 : discoverToolbarHeight/,
   'The sticky source row must sit below the header when shown and at the top when hidden.');
-assert.match(view, /if \(currentTop <= 10\)[\s\S]*?setIsDiscoverToolbarHidden\(false\)[\s\S]*?else if \(delta >= 6\)[\s\S]*?setIsDiscoverToolbarHidden\(true\)[\s\S]*?else if \(delta <= -6\)[\s\S]*?setIsDiscoverToolbarHidden\(false\)/,
-  'Scrolling down hides the toolbar, scrolling up reveals it, and the top restores it.');
+assert.match(view, /const scrollDirectionDistanceRef = useRef\(0\)/,
+  'Small scroll gestures must accumulate instead of depending on a single large wheel event.');
+assert.match(view, /if \(currentTop <= 10\)[\s\S]*?scrollDirectionDistanceRef\.current = 0;[\s\S]*?setIsDiscoverToolbarHidden\(false\)[\s\S]*?const accumulatedDelta = delta > 0[\s\S]*?Math\.max\(0, scrollDirectionDistanceRef\.current\)[\s\S]*?Math\.min\(0, scrollDirectionDistanceRef\.current\)[\s\S]*?if \(accumulatedDelta >= 12\)[\s\S]*?setIsDiscoverToolbarHidden\(true\)[\s\S]*?else if \(accumulatedDelta <= -12\)[\s\S]*?setIsDiscoverToolbarHidden\(false\)/,
+  'Downward scroll hides the toolbar, upward scroll reveals it, and reaching the top restores it.');
+assert.match(view, /scrollDirectionDistanceRef\.current = 0;[\s\S]*?setIsDiscoverToolbarHidden\(false\);/,
+  'Switching providers must reset the scroll direction and reveal the controls.');
 assert.match(view, /browserFeedRef\.current\?\.scrollTo\(\{ top: 0, behavior: 'auto' \}\)/,
   'Switching providers returns the user to the top with the Discover controls visible.');
 
