@@ -89,6 +89,7 @@ export const SearchScraperView: React.FC<{
   const browserFeedRef = useRef<HTMLDivElement>(null);
   const discoverToolbarRef = useRef<HTMLDivElement>(null);
   const lastBrowserScrollTopRef = useRef(0);
+  const scrollDirectionDistanceRef = useRef(0);
   const [selectedGameFilters, setSelectedGameFilters] = useState<GameFilterId[]>([]);
   const [selectedGame, setSelectedGame] = useState<GameItem | null>(null);
   const [fetchingDetails, setFetchingDetails] = useState(false);
@@ -145,11 +146,19 @@ export const SearchScraperView: React.FC<{
     const delta = currentTop - lastBrowserScrollTopRef.current;
 
     if (currentTop <= 10) {
+      scrollDirectionDistanceRef.current = 0;
       setIsDiscoverToolbarHidden(false);
-    } else if (delta >= 6) {
-      setIsDiscoverToolbarHidden(true);
-    } else if (delta <= -6) {
-      setIsDiscoverToolbarHidden(false);
+    } else if (delta !== 0) {
+      const accumulatedDelta = delta > 0
+        ? Math.max(0, scrollDirectionDistanceRef.current) + delta
+        : Math.min(0, scrollDirectionDistanceRef.current) + delta;
+      scrollDirectionDistanceRef.current = accumulatedDelta;
+
+      if (accumulatedDelta >= 12) {
+        setIsDiscoverToolbarHidden(true);
+      } else if (accumulatedDelta <= -12) {
+        setIsDiscoverToolbarHidden(false);
+      }
     }
 
     lastBrowserScrollTopRef.current = currentTop;
@@ -173,6 +182,7 @@ export const SearchScraperView: React.FC<{
     setSource(newSource);
     browserFeedRef.current?.scrollTo({ top: 0, behavior: 'auto' });
     lastBrowserScrollTopRef.current = 0;
+    scrollDirectionDistanceRef.current = 0;
     setIsDiscoverToolbarHidden(false);
     setSearchQuery('');
     setSelectedGame(null);
