@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Download - MN Game Downloader</title>
+  <meta name="description" content="Download MN Game Downloader by H M MADHUSHA NIMSARA. Free PC game downloading app for Windows.">
+  
+  <!-- Favicon -->
+  <link rel="icon" type="image/x-icon" href="icon.ico">
+  
+  <!-- Google Fonts: Poppins -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- Stylesheet -->
+  <link rel="stylesheet" href="style.css">
+    <link rel="canonical" href="https://mngamedownloader.vercel.app/download.html">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="MN Game Downloader">
+    <meta property="og:title" content="Download - MN Game Downloader">
+    <meta property="og:description" content="Download MN Game Downloader by H M MADHUSHA NIMSARA. Free PC game downloading app for Windows.">
+    <meta property="og:url" content="https://mngamedownloader.vercel.app/download.html">
+    <meta property="og:image" content="https://mngamedownloader.vercel.app/images/icon.png">
+</head>
+<body>
+
+  <!-- NAVBAR -->
+  <nav class="navbar">
+    <div class="container navbar-container">
+      <a href="index.html" class="nav-logo">
+        <img src="images/icon.png" alt="MN Game Downloader Logo">
+        <span>MN</span> Game Downloader
+      </a>
+      <div class="nav-links" id="navLinks">
+        <a href="index.html">Home</a>
+        <a href="download.html" class="active">Download</a>
+        <a href="contact.html">Contact</a>
+        <a href="donate.html" class="nav-donate">❤️ Donate</a>
+        <a href="download.html" class="nav-cta">Get App</a>
+      </div>
+      <button class="hamburger" id="hamburger" aria-label="Toggle menu">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- DOWNLOAD HERO SECTION -->
+  <section class="download-hero">
+    <div class="container">
+      <div class="download-card reveal">
+        <div class="download-icon">⬇️</div>
+        <h1>Download MN Game Downloader</h1>
+        <p class="download-version"><span data-latest-version>Loading latest version…</span> • Windows 10/11 • Free</p>
+        <button class="btn-download" id="downloadBtn" onclick="showDownloadModal()">⬇ Download Now — Free</button>
+        <div class="download-info">
+          <div class="download-info-item">
+            <strong>Size:</strong> <span data-installer-size>Checking latest release…</span>
+          </div>
+          <div class="download-info-item">
+            <strong>Platform:</strong> Windows
+          </div>
+          <div class="download-info-item">
+            <strong>Price:</strong> Free
+          </div>
+        </div>
+        <div class="system-req">
+          <h3>System Requirements</h3>
+          <ul>
+            <li>Windows 10 or Windows 11 (64-bit)</li>
+            <li>4 GB RAM minimum</li>
+            <li>450 MB free disk space</li>
+            <li>Internet connection required</li>
+            <li>.NET Framework 4.7.2 or higher</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- DOWNLOAD SUCCESS MODAL -->
+  <!-- Hidden by default via CSS in style.css -->
+  <div class="modal-overlay" id="downloadModal">
+    <div class="modal-content">
+      <svg class="modal-checkmark" viewBox="0 0 52 52">
+        <circle class="checkmark-circle" cx="26" cy="26" r="25"/>
+        <path class="checkmark-check" d="M14.1 27.2l7.1 7.2 16.7-16.8"/>
+      </svg>
+      <h2>Thanks for Downloading! 🎉</h2>
+      <p>Your download will start shortly. If it doesn't, click the button below to try again.</p>
+      
+      <div style="margin-top: 20px; margin-bottom: 20px;">
+        <p style="font-size: 0.9rem; color: var(--text-light); margin-bottom: 12px;">Love this free app? Consider supporting our development!</p>
+        <a href="donate.html" class="btn-donate-modal">❤️ Support Our Work (Donate)</a>
+      </div>
+      
+      <button class="modal-close" onclick="closeDownloadModal()">Got it!</button>
+    </div>
+  </div>
+
+  <!-- FOOTER -->
+  <footer class="footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <a href="index.html" class="footer-logo">
+          <img src="images/icon.png" alt="MN Game Downloader Logo">
+          <span>MN</span> Game Downloader
+        </a>
+        <p>The ultimate destination for downloading all your favorite PC games safely and fast.</p>
+      </div>
+      <div class="footer-column">
+        <h3>Quick Links</h3>
+        <ul>
+          <li><a href="index.html">Home</a></li>
+          <li><a href="download.html">Download</a></li>
+          <li><a href="contact.html">Contact</a></li>
+        </ul>
+      </div>
+      <div class="footer-column">
+        <h3>Legal</h3>
+        <ul>
+          <li><a href="#">Privacy Policy</a></li>
+          <li><a href="#">Terms of Service</a></li>
+        </ul>
+      </div>
+      <div class="footer-column">
+        <h3>Developer</h3>
+        <p>H M MADHUSHA NIMSARA</p>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <div class="container">
+        <p>&copy; 2026 MN Game Downloader. All rights reserved.</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Scripts -->
+  <script src="script.js"></script>
+</body>
+</html>

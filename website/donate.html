@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Support Us - MN Game Downloader</title>
+    
+    <meta name="description" content="Support MN Game Downloader. We provide fully free apps and rely on your donations to cover development, testing, and research costs.">
+    
+    <link rel="icon" type="image/x-icon" href="icon.ico">
+    
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <link rel="stylesheet" href="style.css">
+    <link rel="canonical" href="https://mngamedownloader.vercel.app/donate.html">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="MN Game Downloader">
+    <meta property="og:title" content="Support Us - MN Game Downloader">
+    <meta property="og:description" content="Support MN Game Downloader. We provide fully free apps and rely on your donations to cover development, testing, and research costs.">
+    <meta property="og:url" content="https://mngamedownloader.vercel.app/donate.html">
+    <meta property="og:image" content="https://mngamedownloader.vercel.app/images/icon.png">
+</head>
+<body>
+
+    <!-- NAVBAR -->
+    <nav class="navbar">
+        <div class="container navbar-container">
+            <a href="index.html" class="nav-logo">
+                <img src="images/icon.png" alt="MN Game Downloader Logo">
+                <span>MN</span> Game Downloader
+            </a>
+            <div class="nav-links" id="navLinks">
+                <a href="index.html">Home</a>
+                <a href="download.html">Download</a>
+                <a href="contact.html">Contact</a>
+                <a href="donate.html" class="active nav-donate">❤️ Donate</a>
+                <a href="download.html" class="nav-cta">Get App</a>
+            </div>
+            <button class="hamburger" id="hamburger" aria-label="Toggle menu">
+                <span></span><span></span><span></span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- DONATE SECTION -->
+    <section class="donate-section">
+        <div class="container">
+            <div class="donate-card reveal">
+                <div class="donate-header">
+                    <div class="donate-icon">❤️</div>
+                    <h1>Support Our Work</h1>
+                    <p class="donate-subtitle">Help us keep MN Game Downloader 100% Free forever.</p>
+                </div>
+                
+                <div class="donate-content-grid">
+                    <div class="donate-text">
+                        <h3>Why We Need Your Support</h3>
+                        <p>We are dedicated to providing you with premium, fully-featured applications and websites completely <strong>free of charge</strong>. We never ask for payments or lock features behind paywalls.</p>
+                        
+                        <p>However, developing, testing, and fixing errors for a single application takes <strong>around a month of hard work</strong>. Furthermore, we consume approximately <strong>100GB+ of internet data</strong> just for research, downloading test files, and ensuring everything runs perfectly.</p>
+                        
+                        <p>Your donations directly cover our time, effort, and server costs. They also fuel our future plans to release <strong>many more exciting apps and websites</strong> for the community.</p>
+                        
+                        <p class="highlight-text">If you love what we do and are willing to support us, any donation is deeply appreciated!</p>
+                    </div>
+                    
+                    <div class="donate-action">
+                        <div class="binance-box">
+                            <img src="images/binance-donate.jpeg" alt="Binance QR Code" class="qr-code">
+                            <p class="scan-text">Scan via Binance App</p>
+                            
+                            <div class="copy-box-container">
+                                <span>Binance Pay ID:</span>
+                                <div class="copy-box">
+                                    <input type="text" value="766308505" id="binanceId" readonly>
+                                    <button class="btn-copy" id="copyBtn" onclick="copyBinanceId()">Copy</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- FOOTER -->
+    <footer class="footer">
+        <div class="container footer-grid">
+            <div class="footer-brand">
+                <a href="index.html" class="footer-logo">
+                    <img src="images/icon.png" alt="MN Game Downloader Logo">
+                    <span>MN</span> Game Downloader
+                </a>
+                <p>The ultimate destination for downloading all your favorite PC games safely and fast.</p>
+            </div>
+            <div class="footer-column">
+                <h3>Quick Links</h3>
+                <ul>
+                    <li><a href="index.html">Home</a></li>
+                    <li><a href="download.html">Download</a></li>
+                    <li><a href="contact.html">Contact</a></li>
+                </ul>
+            </div>
+            <div class="footer-column">
+                <h3>Legal</h3>
+                <ul>
+                    <li><a href="privacy.html">Privacy Policy</a></li>
+                    <li><a href="terms.html">Terms of Service</a></li>
+                </ul>
+            </div>
+            <div class="footer-column">
+                <h3>Developer</h3>
+                <p>H M MADHUSHA NIMSARA</p>
+            </div>
+        </div>
+        <div class="footer-bottom">
+            <div class="container">
+                <p>&copy; 2026 MN Game Downloader. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script src="script.js"></script>
+</body>
+</html>

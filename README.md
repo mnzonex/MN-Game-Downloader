@@ -63,3 +63,7 @@ Runtime databases, downloads, and application state are stored in the user's app
 ## Releases
 
 The GitHub Actions workflow builds and publishes a release when a version tag matching `v*` is pushed. Pushing ordinary commits to `main` does not publish a release.
+
+## Official website
+
+The official static website source lives in [`website/`](website/). The existing Vercel project should use `website` as its Root Directory so its existing public page paths remain unchanged. Website version labels and installer size are read from the latest published GitHub Release rather than hard-coded in HTML.
