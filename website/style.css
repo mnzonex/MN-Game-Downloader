@@ -156,8 +156,9 @@ body {
 
 /* Hero Section */
 .hero {
-  min-height: auto;
-  padding: 104px 0 52px;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: 120px 0 44px;
   display: flex;
   align-items: center;
 }
@@ -882,12 +883,6 @@ body {
   }
 
   .hero-buttons {
-    justify-content: center;
-  }
-
-  .hero-download-count {
-    margin-left: auto;
-    margin-right: auto;
     justify-content: center;
   }
 
