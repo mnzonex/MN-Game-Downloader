@@ -63,6 +63,10 @@ const downloadModal = document.getElementById('downloadModal');
  * Shows the download success modal AND triggers direct .exe download
  */
 function showDownloadModal() {
+    if (typeof window.mnGameDownloaderShouldWarn === 'function' && window.mnGameDownloaderShouldWarn()) {
+        window.mnGameDownloaderShowBlockerNotice();
+        return;
+    }
     if (downloadModal) {
         // 1. Modal Popup එක පෙන්වීම
         downloadModal.classList.add('active');
@@ -399,3 +403,146 @@ async function loadTotalDownloads() {
 
 loadLatestReleaseDetails();
 loadTotalDownloads();
+
+
+/* MN Game Downloader browser-blocker notice and download guard. */
+(function initGameDownloaderBlockerNotice() {
+    const bypassKey = 'mnGameDownloaderBlockerNoticeBypass';
+    let probes = [];
+    let overlay = null;
+
+    function isBypassed() {
+        try { return window.sessionStorage.getItem(bypassKey) === '1'; }
+        catch (error) { return false; }
+    }
+
+    function setBypassed(value) {
+        try {
+            if (value) window.sessionStorage.setItem(bypassKey, '1');
+            else window.sessionStorage.removeItem(bypassKey);
+        } catch (error) {}
+    }
+
+    function addProbes() {
+        if (!document.body || probes.length) return;
+        [
+            { className: 'adsbox' },
+            { className: 'ad-placement' },
+            { id: 'ad-banner' }
+        ].forEach((definition) => {
+            const element = document.createElement('div');
+            if (definition.className) element.className = definition.className;
+            if (definition.id) element.id = definition.id;
+            element.setAttribute('aria-hidden', 'true');
+            element.textContent = 'Advertisement';
+            element.style.cssText =
+                'position:fixed!important;left:-10000px!important;top:0!important;' +
+                'width:14px!important;min-width:14px!important;height:14px!important;' +
+                'min-height:14px!important;display:block!important;visibility:visible!important;' +
+                'opacity:1!important;overflow:hidden!important;pointer-events:none!important;';
+            document.body.appendChild(element);
+            probes.push(element);
+        });
+    }
+
+    function isProbeBlocked(element) {
+        const style = window.getComputedStyle(element);
+        const rect = element.getBoundingClientRect();
+        return style.display === 'none' ||
+            style.visibility === 'hidden' ||
+            Number(style.opacity) === 0 ||
+            element.offsetWidth < 2 ||
+            element.offsetHeight < 2 ||
+            rect.width < 2 ||
+            rect.height < 2 ||
+            element.getClientRects().length === 0;
+    }
+
+    window.mnGameDownloaderShouldWarn = function () {
+        if (isBypassed()) return false;
+        addProbes();
+        return probes.length > 0 && probes.some(isProbeBlocked);
+    };
+
+    function closeNotice() {
+        if (overlay) overlay.hidden = true;
+    }
+
+    window.mnGameDownloaderShowBlockerNotice = function () {
+        if (!document.body) return;
+        if (!overlay) {
+            overlay = document.createElement('div');
+            overlay.className = 'mngd-blocker-backdrop';
+            overlay.innerHTML =
+                '<section class="mngd-blocker-dialog" role="dialog" aria-modal="true" aria-labelledby="mngd-blocker-title">' +
+                    '<button class="mngd-blocker-close" type="button" aria-label="Close notice">×</button>' +
+                    '<div class="mngd-blocker-icon" aria-hidden="true">🛡️</div>' +
+                    '<p class="mngd-blocker-kicker">DOWNLOAD NOTICE</p>' +
+                    '<h2 id="mngd-blocker-title">Your browser may be blocking download resources</h2>' +
+                    '<p class="mngd-blocker-copy">An ad blocker or browser privacy setting may be preventing part of MN Game Downloader from loading correctly. Please allow this website, then check again.</p>' +
+                    '<div class="mngd-blocker-steps" hidden>' +
+                        '<strong>How to allow MN Game Downloader</strong>' +
+                        '<ol>' +
+                            '<li>Open your browser’s Extensions or privacy controls.</li>' +
+                            '<li>Find your ad blocker and pause it for <b>mngamedownloader.vercel.app</b>, or add this website to its allowlist.</li>' +
+                            '<li>Return here and press <b>Retry</b>.</li>' +
+                        '</ol>' +
+                        '<p>In Chrome or Edge, use the Extensions icon beside the address bar. In Firefox, open Extensions and change the blocker’s site permission.</p>' +
+                    '</div>' +
+                    '<div class="mngd-blocker-actions">' +
+                        '<button class="mngd-blocker-button mngd-blocker-help" type="button" aria-expanded="false">How to disable</button>' +
+                        '<button class="mngd-blocker-button mngd-blocker-retry" type="button">Retry</button>' +
+                    '</div>' +
+                    '<button class="mngd-blocker-continue" type="button">Continue to website anyway</button>' +
+                    '<p class="mngd-blocker-footnote">This check is not perfect. Some privacy tools may trigger it even when downloads are allowed.</p>' +
+                '</section>';
+            document.body.appendChild(overlay);
+
+            const closeButton = overlay.querySelector('.mngd-blocker-close');
+            const helpButton = overlay.querySelector('.mngd-blocker-help');
+            const steps = overlay.querySelector('.mngd-blocker-steps');
+            const retryButton = overlay.querySelector('.mngd-blocker-retry');
+            const continueButton = overlay.querySelector('.mngd-blocker-continue');
+
+            closeButton.addEventListener('click', closeNotice);
+            helpButton.addEventListener('click', () => {
+                steps.hidden = !steps.hidden;
+                helpButton.setAttribute('aria-expanded', String(!steps.hidden));
+                helpButton.textContent = steps.hidden ? 'How to disable' : 'Hide instructions';
+            });
+            retryButton.addEventListener('click', () => {
+                setBypassed(false);
+                window.location.reload();
+            });
+            continueButton.addEventListener('click', () => {
+                setBypassed(true);
+                closeNotice();
+            });
+            overlay.addEventListener('click', (event) => {
+                if (event.target === overlay) closeNotice();
+            });
+            document.addEventListener('keydown', (event) => {
+                if (event.key === 'Escape' && overlay && !overlay.hidden) closeNotice();
+            });
+        }
+        overlay.hidden = false;
+    };
+
+    // Protect any direct link to the official installer hosted on GitHub.
+    document.addEventListener('click', (event) => {
+        let target = event.target;
+        if (target && target.nodeType === 3) target = target.parentElement;
+        const link = target && target.closest ? target.closest('a[href]') : null;
+        if (!link || !/github\.com\/mnzonex\/MN-Game-Downloader\/releases\/latest\/download\/MN-Game-Downloader-Setup\.exe/i.test(link.href)) return;
+        if (!window.mnGameDownloaderShouldWarn()) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.stopImmediatePropagation) event.stopImmediatePropagation();
+        window.mnGameDownloaderShowBlockerNotice();
+    }, true);
+
+    // Also check on direct page visits, including /download.html.
+    window.setTimeout(() => {
+        if (window.mnGameDownloaderShouldWarn()) window.mnGameDownloaderShowBlockerNotice();
+    }, 250);
+})();
