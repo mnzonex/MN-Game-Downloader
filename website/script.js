@@ -330,4 +330,72 @@ async function loadLatestReleaseDetails() {
     }
 }
 
+// Sum GitHub Release downloads for Windows installer EXE assets only.
+// Update on page load and every five minutes; updater metadata and blockmaps are excluded.
+async function loadTotalDownloads() {
+    const countElements = document.querySelectorAll('[data-total-downloads]');
+    if (!countElements.length) return;
+
+    const releasesUrl = 'https://api.github.com/repos/mnzonex/MN-Game-Downloader/releases?per_page=100';
+    const refreshInterval = 5 * 60 * 1000;
+    let lastCheckedAt = 0;
+    let isLoading = false;
+
+    function getNextPage(linkHeader) {
+        if (!linkHeader) return null;
+        const match = linkHeader.match(/<([^>]+)>;\s*rel="next"/);
+        return match ? match[1] : null;
+    }
+
+    async function fetchReleasePages(url, releases = []) {
+        const response = await fetch(url, {
+            headers: { Accept: 'application/vnd.github+json' },
+            cache: 'no-store'
+        });
+        if (!response.ok) {
+            throw new Error(`GitHub release history returned ${response.status}`);
+        }
+
+        const nextPage = getNextPage(response.headers.get('Link'));
+        const page = await response.json();
+        if (Array.isArray(page)) releases.push(...page);
+        return nextPage ? fetchReleasePages(nextPage, releases) : releases;
+    }
+
+    async function refresh(force = false) {
+        if (isLoading || (!force && Date.now() - lastCheckedAt < refreshInterval)) return;
+        isLoading = true;
+
+        try {
+            const releases = await fetchReleasePages(releasesUrl);
+            const total = releases.reduce((releaseTotal, release) => {
+                if (!release || release.draft) return releaseTotal;
+                const assets = Array.isArray(release.assets) ? release.assets : [];
+                return releaseTotal + assets.reduce((assetTotal, asset) => {
+                    const name = String(asset.name || '').toLowerCase();
+                    if (!name.endsWith('.exe')) return assetTotal;
+                    const count = Number(asset.download_count);
+                    return assetTotal + (Number.isFinite(count) ? Math.max(0, count) : 0);
+                }, 0);
+            }, 0);
+
+            countElements.forEach((element) => {
+                element.textContent = total.toLocaleString('en-US');
+                element.title = 'Total GitHub release installer downloads. Refreshed every 5 minutes.';
+            });
+        } catch (error) {
+            // Keep the last successful total visible if GitHub is temporarily unavailable.
+            console.warn('[MN Game Downloader] Could not load total download count:', error);
+        } finally {
+            lastCheckedAt = Date.now();
+            isLoading = false;
+        }
+    }
+
+    refresh(true);
+    window.setInterval(() => refresh(false), refreshInterval);
+    window.addEventListener('focus', () => refresh(false));
+}
+
 loadLatestReleaseDetails();
+loadTotalDownloads();
