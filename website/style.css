@@ -218,14 +218,22 @@ body {
 .hero-download-count {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 9px;
+  width: fit-content;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   margin-top: 22px;
-  padding: 10px 16px;
+  padding: 10px 15px;
   border: 1px solid rgba(16, 185, 129, 0.17);
-  border-radius: var(--radius-full);
+  border-radius: 16px;
   background: rgba(16, 185, 129, 0.07);
   color: var(--text-muted);
   font-size: 0.9rem;
+  line-height: 1.35;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .hero-download-count strong {
@@ -234,13 +242,7 @@ body {
   line-height: 1;
   font-weight: 750;
   font-variant-numeric: tabular-nums;
-}
-
-.hero-download-count small {
-  padding-left: 10px;
-  border-left: 1px solid rgba(16, 185, 129, 0.2);
-  color: var(--text-light);
-  font-size: 0.72rem;
+  flex: 0 0 auto;
 }
 
 .btn-primary {
@@ -895,6 +897,7 @@ body {
   .hero-download-count {
     margin-left: auto;
     margin-right: auto;
+    justify-content: center;
   }
 
   .features-grid {
