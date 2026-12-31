@@ -156,8 +156,8 @@ body {
 
 /* Hero Section */
 .hero {
-  min-height: 100vh;
-  padding-top: 120px;
+  min-height: auto;
+  padding: 104px 0 52px;
   display: flex;
   align-items: center;
 }
@@ -215,35 +215,6 @@ body {
   gap: 16px;
 }
 
-.hero-download-count {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 9px;
-  width: fit-content;
-  max-width: 100%;
-  min-width: 0;
-  box-sizing: border-box;
-  margin-top: 22px;
-  padding: 10px 15px;
-  border: 1px solid rgba(16, 185, 129, 0.17);
-  border-radius: 16px;
-  background: rgba(16, 185, 129, 0.07);
-  color: var(--text-muted);
-  font-size: 0.9rem;
-  line-height: 1.35;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-
-.hero-download-count strong {
-  color: var(--primary-dark);
-  font-size: 1.25rem;
-  line-height: 1;
-  font-weight: 750;
-  font-variant-numeric: tabular-nums;
-  flex: 0 0 auto;
-}
 
 .btn-primary {
   background-color: var(--primary);
@@ -413,7 +384,7 @@ body {
 
 /* Stats Section */
 .stats {
-  padding: 80px 0;
+  padding: 34px 0 52px;
   background-color: var(--bg-white);
 }
 
@@ -425,7 +396,27 @@ body {
 }
 
 .stat-item {
-  padding: 32px;
+  padding: 24px 18px;
+}
+
+.stat-item.download-stat {
+  border: 1px solid rgba(16, 185, 129, 0.24);
+  border-radius: var(--radius-lg);
+  background: linear-gradient(145deg, rgba(16, 185, 129, 0.10), rgba(16, 185, 129, 0.035));
+  box-shadow: 0 10px 28px rgba(16, 185, 129, 0.07);
+}
+
+.stat-item.download-stat .download-stat-number {
+  color: var(--primary-dark);
+  font-size: clamp(2.7rem, 4vw, 3.25rem);
+  line-height: 1;
+  letter-spacing: -0.055em;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-item.download-stat .stat-label {
+  color: var(--text-dark);
+  font-weight: 600;
 }
 
 .stat-number {
